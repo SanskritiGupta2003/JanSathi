@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -177,4 +177,47 @@ test('backup rejects unsupported attachment types', () => {
     }]
   };
   assert.throws(() => app.decodeBackup(data));
+});
+
+test('analytics filters submission dates inclusively and counts current status', () => {
+  const records = [
+    { submitted: app.dateAt(-5), deadline: app.dateAt(-1), status: 'Pending', category: 'Water', events: [] },
+    { submitted: app.dateAt(-2), deadline: app.dateAt(2), status: 'Pending', category: 'Road', events: [] },
+    { submitted: app.dateAt(), deadline: app.dateAt(5), status: 'Pending', category: 'Water', events: [] }
+  ];
+  const summary = app.analyticsSummary(records, app.dateAt(-5), app.dateAt(-2));
+  assert.equal(summary.total, 2);
+  assert.equal(summary.statuses.overdue, 1);
+  assert.equal(summary.statuses.due, 1);
+  assert.equal(summary.categories.length, 2);
+});
+
+test('analytics averages only valid recorded resolution durations', () => {
+  const records = [
+    { submitted: app.dateAt(-10), deadline: app.dateAt(-4), resolvedDate: app.dateAt(-5), status: 'Resolved', events: [] },
+    { submitted: app.dateAt(-8), deadline: app.dateAt(-2), status: 'Resolved', events: [] },
+    { submitted: app.dateAt(-4), deadline: app.dateAt(1), status: 'Pending', events: [] }
+  ];
+  const summary = app.analyticsSummary(records);
+  assert.equal(summary.averageDays, 5);
+  assert.equal(summary.durationSample, 1);
+  assert.equal(summary.resolutionRate, 67);
+  assert.ok(app.analyticsReport(summary, { from: '', to: '' }).includes('Average resolution: 5 days'));
+});
+
+test('analytics handles empty data and rejects inverted date ranges', () => {
+  const empty = app.analyticsSummary([]);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.averageDays, null);
+  assert.equal(empty.resolutionRate, 0);
+  assert.throws(() => app.analyticsSummary([], app.dateAt(), app.dateAt(-1)));
+});
+
+test('analytics uses recorded resolution events when a date is absent', () => {
+  const summary = app.analyticsSummary([{
+    submitted: app.dateAt(-6), deadline: app.dateAt(-2), status: 'Resolved',
+    events: [{ name: 'Resolved', date: app.dateAt(-3) }]
+  }]);
+  assert.equal(summary.averageDays, 3);
+  assert.equal(summary.categories[0].name, 'Uncategorized');
 });
