@@ -23,7 +23,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -99,4 +99,27 @@ test('planner horizon expands without including resolved records', () => {
   assert.equal(app.plannerEntries(records, 7).length, 0);
   assert.equal(app.plannerEntries(records, 14).length, 1);
   assert.equal(app.plannerEntries(records, 30)[0].id, 'a');
+});
+
+test('checklist distinguishes scheduled follow-ups and missing receipts', () => {
+  const record = {
+    ref: 'GRV-1', deadline: app.dateAt(4), next: app.dateAt(2),
+    status: 'Pending', files: [], events: []
+  };
+  const items = app.recordChecklist(record);
+  assert.equal(items.length, 4);
+  assert.equal(items.filter(item => item.done).length, 3);
+  assert.equal(items.find(item => item.target === 'evidencevault').done, false);
+});
+
+test('resolved records require a separate resolution proof checklist item', () => {
+  const record = {
+    ref: 'GRV-2', deadline: app.dateAt(-1), status: 'Resolved',
+    files: [{ type: 'Resolution proof' }],
+    events: [{ name: 'Follow-up recorded' }]
+  };
+  const items = app.recordChecklist(record);
+  assert.equal(items.length, 5);
+  assert.equal(items[4].done, true);
+  assert.equal(items[3].done, true);
 });
