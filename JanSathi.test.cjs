@@ -18,12 +18,14 @@ const context = {
   crypto: webcrypto,
   setInterval: () => {},
   Blob,
+  btoa,
+  atob,
   Date
 };
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -122,4 +124,57 @@ test('resolved records require a separate resolution proof checklist item', () =
   assert.equal(items.length, 5);
   assert.equal(items[4].done, true);
   assert.equal(items[3].done, true);
+});
+
+test('backup round trip preserves attachment contents and history', async () => {
+  const original = {
+    id: 'old', title: 'Water', ref: 'GRV-1', department: 'Water Board',
+    submitted: app.dateAt(-4), deadline: app.dateAt(2), status: 'Pending',
+    portal: 'https://pgportal.gov.in/', events: [
+      { date: app.dateAt(-4), name: 'Submission recorded', detail: 'GRV-1' }
+    ],
+    files: [{
+      name: 'receipt.txt', type: 'Submission receipt',
+      blob: new Blob(['Mock receipt'], { type: 'text/plain' }), attachedAt: app.dateAt(-4)
+    }]
+  };
+  const backup = await app.encodeBackup([original], []);
+  const restored = app.decodeBackup(backup).records[0];
+  assert.equal(restored.ref, original.ref);
+  assert.notEqual(restored.id, original.id);
+  assert.equal(restored.events[0].name, 'Submission recorded');
+  assert.equal(await restored.files[0].blob.text(), 'Mock receipt');
+  assert.equal(restored.files[0].attachedAt, original.files[0].attachedAt);
+});
+
+test('merge skips duplicate references without mutating existing records', () => {
+  const existing = [{ ref: 'GRV-1', department: 'Water Board' }];
+  const incoming = [
+    { ref: 'grv-1', department: ' water board ' },
+    { ref: 'GRV-2', department: 'Water Board' },
+    { ref: 'GRV-2', department: 'Water Board' }
+  ];
+  const result = app.mergeBackup(existing, incoming);
+  assert.equal(result.added, 1);
+  assert.equal(result.skipped, 2);
+  assert.equal(existing.length, 1);
+  assert.equal(result.records.length, 2);
+});
+
+test('backup rejects unsupported formats and invalid calendar dates', () => {
+  assert.throws(() => app.decodeBackup({ format: 'other' }));
+  assert.throws(() => app.backupDate('2026-02-30'));
+  assert.equal(app.backupDate('', true), '');
+});
+
+test('backup rejects unsupported attachment types', () => {
+  const data = {
+    format: 'jansathi-workspace', version: 1, reminders: [],
+    records: [{
+      title: 'Road', ref: 'GRV-3', department: 'Works',
+      submitted: app.dateAt(-1), deadline: app.dateAt(2),
+      events: [], files: [{ name: 'file', type: 'Unknown', mime: 'text/plain', data: '' }]
+    }]
+  };
+  assert.throws(() => app.decodeBackup(data));
 });
