@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -220,4 +220,43 @@ test('analytics uses recorded resolution events when a date is absent', () => {
   }]);
   assert.equal(summary.averageDays, 3);
   assert.equal(summary.categories[0].name, 'Uncategorized');
+});
+
+test('department performance tracks resolution and overdue records separately', () => {
+  const summary = app.analyticsSummary([
+    { department: 'Water', submitted: app.dateAt(-10), resolvedDate: app.dateAt(-6), status: 'Resolved', events: [] },
+    { department: 'Water', submitted: app.dateAt(-8), deadline: app.dateAt(-1), status: 'Pending', events: [] },
+    { department: 'Roads', submitted: app.dateAt(-2), deadline: app.dateAt(5), status: 'Pending', events: [] }
+  ]);
+  const water = summary.departments.find(row => row.name === 'Water');
+  assert.equal(water.count, 2);
+  assert.equal(water.rate, 50);
+  assert.equal(water.overdue, 1);
+  assert.equal(water.averageDays, 4);
+  assert.equal(water.durationSample, 1);
+  assert.ok(app.analyticsReport(summary, {}).includes('Department performance'));
+});
+
+test('monthly performance follows submission cohorts and respects filters', () => {
+  const records = [
+    { submitted: '2026-01-01', resolvedDate: '2026-01-04', status: 'Resolved', events: [] },
+    { submitted: '2026-02-01', deadline: '2026-03-01', status: 'Pending', events: [] },
+    { submitted: '2026-02-02', resolvedDate: '2026-02-04', status: 'Resolved', events: [] }
+  ];
+  const summary = app.analyticsSummary(records, '2026-02-01', '2026-02-28');
+  assert.equal(summary.monthlyPerformance.length, 1);
+  assert.equal(summary.monthlyPerformance[0].name, '2026-02');
+  assert.equal(summary.monthlyPerformance[0].rate, 50);
+  assert.equal(summary.monthlyPerformance[0].averageDays, 2);
+  assert.equal(summary.departments[0].name, 'Unassigned');
+});
+
+test('CSV exports quoted department names and missing duration values', () => {
+  const summary = app.analyticsSummary([
+    { department: 'Water, "North"', submitted: app.dateAt(), deadline: app.dateAt(5), status: 'Pending', events: [] }
+  ]);
+  const csv = app.analyticsCSV(summary);
+  assert.ok(csv.includes('"Water, ""North"""'));
+  assert.ok(csv.includes('"Duration sample"'));
+  assert.ok(csv.includes('"0","","0"'));
 });

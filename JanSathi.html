@@ -177,6 +177,31 @@ function calendarDistance(start, end) {
   return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : null;
 }
 
+function analyticsGroups(items, keyFor) {
+  const groups = new Map();
+  for (const record of items) {
+    const name = keyFor(record);
+    if (!groups.has(name)) groups.set(name, { name, count: 0, resolved: 0, overdue: 0, days: [] });
+    const group = groups.get(name);
+    const status = state(record);
+    group.count++;
+    if (status === 'overdue') group.overdue++;
+    if (status === 'resolved') {
+      group.resolved++;
+      const event = (record.events || []).find(item => item.name === 'Resolved');
+      const date = record.resolvedDate || (event && event.date);
+      const elapsed = date ? calendarDistance(record.submitted, date) : null;
+      if (elapsed !== null && elapsed >= 0) group.days.push(elapsed);
+    }
+  }
+  return [...groups.values()].map(({ name, count, resolved, overdue, days }) => ({
+    name, count, resolved, overdue,
+    rate: Math.round(resolved / count * 100),
+    averageDays: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length * 10) / 10 : null,
+    durationSample: days.length
+  })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
 function analyticsSummary(items, from = '', to = '') {
   if (from && to && from > to) throw new Error('From date must precede To date.');
   const selectedRecords = items.filter(record =>
@@ -207,6 +232,9 @@ function analyticsSummary(items, from = '', to = '') {
     : null;
   return {
     total: selectedRecords.length,
+    departments: analyticsGroups(selectedRecords, record => (record.department || '').trim() || 'Unassigned'),
+    monthlyPerformance: analyticsGroups(selectedRecords, record => record.submitted.slice(0, 7))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     statuses,
     categories: [...categories].map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
@@ -230,6 +258,20 @@ function analyticsBars(rows, total) {
   }).join('');
 }
 
+function analyticsPerformanceTable(rows, label) {
+  if (!rows.length) return '<p class="empty">No records in this period.</p>';
+  return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left">' +
+    '<thead><tr>' + [label, 'Total', 'Resolved', 'Overdue', 'Resolution rate', 'Avg. days'].map(
+      title => '<th scope="col" style="padding:8px">' + esc(title) + '</th>'
+    ).join('') + '</tr></thead><tbody>' + rows.map(row =>
+      '<tr style="border-top:1px solid var(--border, #dce3eb)">' +
+      [row.name, row.count, row.resolved, row.overdue, row.rate + '%',
+        row.averageDays === null ? '—' : row.averageDays].map(value =>
+        '<td style="padding:8px">' + esc(value) + '</td>'
+      ).join('') + '</tr>'
+    ).join('') + '</tbody></table></div>';
+}
+
 function analyticsResults(summary) {
   const statusRows = [
     { name: 'On track', count: summary.statuses.pending },
@@ -251,6 +293,10 @@ function analyticsResults(summary) {
     analyticsBars(summary.categories, summary.total) + '</section></div>' +
     '<section class="panel"><h2>Monthly submissions</h2>' +
     analyticsBars(summary.months, summary.total) + '</section>' +
+    '<section class="panel"><h2>Department performance</h2>' +
+    analyticsPerformanceTable(summary.departments, 'Department') + '</section>' +
+    '<section class="panel"><h2>Monthly performance</h2>' +
+    analyticsPerformanceTable(summary.monthlyPerformance, 'Submission month') + '</section>' +
     '<p class="footnote">Based on submission dates and current recorded status. ' +
     'Average resolution uses ' + summary.durationSample + ' records with a resolution date.</p>';
 }
@@ -265,7 +311,8 @@ function analyticsView() {
     '<button class="secondary" onclick="analyticsPeriod(30)">Last 30 days</button>' +
     '<button class="secondary" onclick="analyticsPeriod(90)">Last 90 days</button>' +
     '<button class="secondary" onclick="analyticsPeriod(0)">All dates</button>' +
-    '<button class="secondary" onclick="downloadAnalytics()">Download report</button></div>' +
+    '<button class="secondary" onclick="downloadAnalytics()">Download report</button>' +
+    '<button class="secondary" onclick="downloadAnalyticsCSV()">Download CSV</button></div>' +
     '<p id="analyticsmessage" role="status"></p></section>' +
     '<div id="analyticsresults">' +
     analyticsResults(analyticsSummary(records, analyticsRange.from, analyticsRange.to)) + '</div>';
@@ -309,8 +356,41 @@ function analyticsReport(summary, range) {
     ...summary.categories.map(row => row.name + ': ' + row.count),
     '',
     'Monthly submissions',
-    ...summary.months.map(row => row.name + ': ' + row.count)
+    ...summary.months.map(row => row.name + ': ' + row.count),
+    '',
+    'Department performance',
+    ...summary.departments.map(performanceLine),
+    '',
+    'Monthly performance',
+    ...summary.monthlyPerformance.map(performanceLine)
   ].join('\n');
+}
+
+function performanceLine(row) {
+  return row.name + ': ' + row.count + ' total, ' + row.resolved + ' resolved, ' +
+    row.overdue + ' overdue, ' + row.rate + '% resolved, average ' +
+    (row.averageDays === null ? 'unavailable' : row.averageDays + ' days');
+}
+
+function analyticsCSV(summary) {
+  const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  const header = ['Grouping', 'Name', 'Total', 'Resolved', 'Overdue', 'Resolution percent', 'Average days', 'Duration sample'];
+  const rows = [['Department', summary.departments], ['Month', summary.monthlyPerformance]]
+    .flatMap(([type, groups]) => groups.map(row => [type, row.name, row.count, row.resolved,
+      row.overdue, row.rate, row.averageDays, row.durationSample]));
+  return [header, ...rows].map(row => row.map(quote).join(',')).join('\r\n');
+}
+
+function downloadAnalyticsCSV() {
+  if (!applyAnalytics()) return;
+  const summary = analyticsSummary(records, analyticsRange.from, analyticsRange.to);
+  const blob = new Blob([analyticsCSV(summary)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'JanSathi-performance-' + dateAt() + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function downloadAnalytics() {
