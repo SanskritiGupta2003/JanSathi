@@ -195,8 +195,8 @@ function evidenceList(record, query = '', type = 'all') {
         : 'Attachment date not recorded';
       return '<div class="row"><div><strong>' + esc(file.name) +
         '</strong><br><small>' + size + ' KB · ' + attached +
-        '</small></div><button class="secondary" onclick="downloadFile(' +
-        index + ')">Open</button></div>';
+        '</small></div><div class="actions"><button class="secondary" onclick="previewEvidence(' + index + ')">Preview</button><button class="secondary" onclick="downloadFile(' +
+        index + ')">Download</button></div></div>';
     }).join('');
     return '<div class="file"><h3>' + esc(group) + '</h3>' + rows + '</div>';
   }).join('');
@@ -210,6 +210,53 @@ function refreshEvidence() {
     evidenceList(record, query, type);
   document.getElementById('evidencecount').textContent =
     count + ' of ' + record.files.length + ' attachments';
+}
+async function previewEvidence(index) {
+  const record = records.find(item => item.id === selected);
+  const file = record && record.files[index];
+  if (!file) return toast('Attachment not found.');
+  const dialog = document.createElement('dialog');
+  const title = document.createElement('h2');
+  title.textContent = file.name;
+  const content = document.createElement('div');
+  const close = document.createElement('button');
+  close.textContent = 'Close preview';
+  close.onclick = () => dialog.close();
+  dialog.style.cssText = 'width:min(720px,92vw);max-height:85vh;overflow:auto;border:1px solid #c9d7dc;border-radius:14px;padding:20px';
+  let url;
+  dialog.append(title, content, close);
+  dialog.addEventListener('close', () => {
+    if (url) URL.revokeObjectURL(url);
+    dialog.remove();
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    if (file.blob.type.startsWith('image/')) {
+      url = URL.createObjectURL(file.blob);
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = file.name;
+      image.style.cssText = 'max-width:100%;max-height:60vh;object-fit:contain';
+      content.append(image);
+    } else if (file.blob.type === 'application/pdf') {
+      url = URL.createObjectURL(file.blob);
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      frame.title = file.name;
+      frame.style.cssText = 'width:100%;height:55vh;border:0';
+      content.append(frame);
+    } else if (file.blob.type === 'text/plain') {
+      const text = document.createElement('pre');
+      text.style.whiteSpace = 'pre-wrap';
+      text.textContent = await file.blob.text();
+      content.append(text);
+    } else {
+      content.textContent = 'Preview unavailable. Use Download to open this attachment.';
+    }
+  } catch (error) {
+    content.textContent = 'Unable to preview this attachment.';
+  }
 }
 function downloadFile(i){let f=records.find(r=>r.id===selected).files[i],u=URL.createObjectURL(f.blob),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function checkReminders(manual=false){let added=0;alerts().forEach(r=>{let follow=r.next&&days(r.next)<=3;let key=r.id+'-'+dateAt()+'-'+state(r)+'-'+(follow?r.next:'');if(!reminderLog.some(l=>l.key===key)){reminderLog.unshift({key,date:dateAt(),text:r.title+' — '+(follow?'Follow-up scheduled for '+fmt(r.next):label(r))});added++}});if(added){try{await save()}catch(e){toast('Reminder storage failed');return}}if(manual){render();toast(added+' new reminder(s) recorded')}}
