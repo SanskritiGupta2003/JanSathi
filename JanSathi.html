@@ -26,26 +26,34 @@ function btn(text,action,cls='secondary'){return '<button class="'+cls+'" onclic
 function head(title,sub,action=''){return '<div class="heading"><div><h1>'+title+'</h1><div class="muted">'+sub+'</div></div>'+action+'</div>'}
 function list(rs){return rs.length?rs.map(r=>'<div class="item"><div class="row"><button class="link" onclick="go(\'detail\',\''+r.id+'\')">'+esc(r.title)+'</button>'+tag(r)+'</div><small>'+esc(r.ref)+' · '+esc(r.department)+' · Due '+fmt(r.deadline)+'</small></div>').join(''):'<div class="empty">No grievances yet.</div>'}
 function filterRecords(){let q=document.getElementById('search').value.trim().toLowerCase(),s=document.getElementById('statusfilter').value;let matches=records.filter(r=>(s==='all'||(s==='open'&&r.status!=='Resolved')||state(r)===s)&&[r.title,r.ref,r.department].join(' ').toLowerCase().includes(q));let sort=document.getElementById('sortrecords').value;matches.sort((a,b)=>sort==='deadline'?a.deadline.localeCompare(b.deadline):sort==='title'?a.title.localeCompare(b.title):b.submitted.localeCompare(a.submitted));document.getElementById('resultcount').textContent=matches.length+' of '+records.length+' records';document.getElementById('filtered').innerHTML=matches.length?list(matches):'<p class="empty">No matching grievances.</p>'}
-function plannerEntries(items, horizon = 7) {
+function plannerEntries(items, horizon = 7, options = {}) {
+  const { kind = 'all', includePast = true } = options;
   const result = [];
   items.filter(record => record.status !== 'Resolved').forEach(record => {
     const dates = [
       { date: record.deadline, kind: 'Response deadline' },
       { date: record.next, kind: 'Follow-up' }
     ];
-    dates.forEach(({ date, kind }) => {
-      if (!date || days(date) > horizon) return;
-      result.push({ id: record.id, title: record.title, date, kind });
+    dates.forEach(action => {
+      if (!action.date) return;
+      if (kind !== 'all' && action.kind !== kind) return;
+      const remaining = days(action.date);
+      if (remaining > horizon || (!includePast && remaining < 0)) return;
+      result.push({
+        id: record.id,
+        title: record.title,
+        date: action.date,
+        kind: action.kind
+      });
     });
   });
   return result.sort((a, b) =>
     a.date.localeCompare(b.date) || a.title.localeCompare(b.title)
   );
 }
-function plannerPanel() {
-  const entries = plannerEntries(records);
+function plannerContent(entries) {
   const dates = [...new Set(entries.map(entry => entry.date))];
-  const content = dates.map(date => {
+  return dates.map(date => {
     const label = days(date) < 0 ? 'Past due' : days(date) === 0 ? 'Today' : fmt(date);
     const rows = entries.filter(entry => entry.date === date).map(entry =>
       '<div class="item"><div class="row"><button class="secondary" onclick="go(\'detail\',\'' +
@@ -53,11 +61,30 @@ function plannerPanel() {
       esc(entry.kind) + '</small></div></div>'
     ).join('');
     return '<div><h3>' + esc(label) + '</h3>' + rows + '</div>';
-  }).join('');
-  return '<section class="panel"><h2>Seven-day action planner</h2>' +
-    '<p class="muted">Open deadlines and follow-ups, including past-due actions.</p>' +
-    (content || '<p class="empty">No actions scheduled for this period.</p>') +
-    '</section>';
+  }).join('') || '<p class="empty">No matching actions scheduled.</p>';
+}
+function plannerPanel() {
+  return '<section class="panel"><h2>Action planner</h2>' +
+    '<p class="muted">Filter open deadlines and follow-ups by date and type.</p>' +
+    '<div class="formgrid"><div><label class="field" for="plannerhorizon">Planning period</label>' +
+    '<select id="plannerhorizon" onchange="refreshPlanner()">' +
+    '<option value="7">7 days</option><option value="14">14 days</option>' +
+    '<option value="30">30 days</option></select></div>' +
+    '<div><label class="field" for="plannertype">Action type</label>' +
+    '<select id="plannertype" onchange="refreshPlanner()">' +
+    '<option value="all">All actions</option><option value="Response deadline">Response deadlines</option>' +
+    '<option value="Follow-up">Follow-ups</option></select></div></div>' +
+    '<label class="field"><input id="plannerpast" type="checkbox" checked style="width:auto" onchange="refreshPlanner()"> Include past-due actions</label>' +
+    '<p class="footnote" id="plannercount" role="status">' + plannerEntries(records).length + ' actions</p>' +
+    '<div id="planneritems">' + plannerContent(plannerEntries(records)) + '</div></section>';
+}
+function refreshPlanner() {
+  const horizon = Number(document.getElementById('plannerhorizon').value);
+  const kind = document.getElementById('plannertype').value;
+  const includePast = document.getElementById('plannerpast').checked;
+  const entries = plannerEntries(records, horizon, { kind, includePast });
+  document.getElementById('planneritems').innerHTML = plannerContent(entries);
+  document.getElementById('plannercount').textContent = entries.length + ' actions';
 }
 function openMetric(i){go('records');document.getElementById('statusfilter').value=['all','open','overdue','resolved'][i];filterRecords()}
 function resetFilters(){document.getElementById('search').value='';document.getElementById('statusfilter').value='all';document.getElementById('sortrecords').value='recent';filterRecords()}

@@ -73,3 +73,30 @@ test('evidence search preserves original download indices', () => {
   assert.equal(matches.length, 1);
   assert.equal(matches[0].index, 1);
 });
+
+test('planner filters action types and excludes past dates when requested', () => {
+  const records = [{
+    id: 'a',
+    title: 'Water',
+    status: 'Pending',
+    deadline: app.dateAt(-1),
+    next: app.dateAt(2)
+  }];
+  const followups = app.plannerEntries(records, 14, {
+    kind: 'Follow-up',
+    includePast: false
+  });
+  assert.equal(followups.length, 1);
+  assert.equal(followups[0].kind, 'Follow-up');
+  assert.equal(app.plannerEntries(records, 7, { includePast: false }).length, 1);
+});
+
+test('planner horizon expands without including resolved records', () => {
+  const records = [
+    { id: 'a', title: 'Light', status: 'Pending', deadline: app.dateAt(12) },
+    { id: 'b', title: 'Road', status: 'Resolved', deadline: app.dateAt(10) }
+  ];
+  assert.equal(app.plannerEntries(records, 7).length, 0);
+  assert.equal(app.plannerEntries(records, 14).length, 1);
+  assert.equal(app.plannerEntries(records, 30)[0].id, 'a');
+});
