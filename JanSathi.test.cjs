@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -307,4 +307,40 @@ test('PWA shell matches only application resources within its scope', () => {
   assert.equal(match('https://other.test/JanSathi.html', scope), null);
   assert.equal(match(scope + 'unrelated', scope), null);
   assert.ok(handlers.install && handlers.activate && handlers.fetch && handlers.periodicsync);
+});
+
+test('location accepts optional areas and validates coordinate pairs', () => {
+  assert.equal(app.parseLocation({}), null);
+  assert.equal(app.parseLocation({ area: ' North ' }).area, 'North');
+  assert.equal(app.parseLocation({ lat: '23.2', lon: '77.4' }).lat, 23.2);
+  assert.throws(() => app.parseLocation({ lat: '91', lon: '1' }));
+  assert.throws(() => app.parseLocation({ lat: '23' }));
+});
+
+test('nearby matches use geographic distance and exclude resolved or self records', () => {
+  const point = { lat: 23.26, lon: 77.41 };
+  const records = [
+    { id: 'a', category: 'Water', status: 'Pending', location: point },
+    { id: 'b', category: 'Water', status: 'Pending', location: { lat: 23.261, lon: 77.41 } },
+    { id: 'c', status: 'Resolved', location: point },
+    { id: 'd', status: 'Pending', location: { lat: 24, lon: 77.41 } }
+  ];
+  const matches = app.nearbyMatches(records, point, 'Water', 'a');
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].record.id, 'b');
+  assert.ok(matches[0].distance > 100 && matches[0].distance < 120);
+  assert.equal(matches[0].sameCategory, true);
+});
+
+test('area statistics group case-insensitively and map omits unlocated records', () => {
+  const records = [
+    { id: 'a', location: { area: 'North', lat: 23, lon: 77 }, status: 'Resolved' },
+    { id: 'b', location: { area: 'north' }, status: 'Pending', deadline: app.dateAt(-1) },
+    { id: 'c', status: 'Pending', deadline: app.dateAt(5) }
+  ];
+  const north = app.areaStatistics(records).find(row => row.area === 'North');
+  assert.equal(north.total, 2);
+  assert.equal(north.resolved, 1);
+  assert.equal(north.overdue, 1);
+  assert.equal(app.mapPoints(records).length, 1);
 });
