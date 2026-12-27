@@ -1,3 +1,45 @@
+const SHELL_PREFIX = 'jansathi-shell-';
+const SHELL_CACHE = SHELL_PREFIX + '41bb421d5d45';
+// The build creates a new cache version whenever the application shell changes.
+const SHELL_FILES = ['./JanSathi.html', './jansathi.webmanifest', './jansathi-192.png', './jansathi-512.png'];
+function shellPath(url, scope) {
+  const target = new URL(url);
+  const base = new URL(scope);
+  if (target.origin !== base.origin) return null;
+  const paths = SHELL_FILES.map(file => new URL(file, base).pathname);
+  if (target.pathname === base.pathname || target.pathname === new URL('./index.html', base).pathname) {
+    return new URL('./JanSathi.html', base).href;
+  }
+  const index = paths.indexOf(target.pathname);
+  return index < 0 ? null : new URL(SHELL_FILES[index], base).href;
+}
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.addAll(SHELL_FILES.map(file => new Request(new URL(file, self.registration.scope), { cache: 'reload' })));
+  })());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(SHELL_PREFIX) && key !== SHELL_CACHE)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'jansathi-activate-update') event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const path = shellPath(event.request.url, self.registration.scope);
+  if (!path) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    return await cache.match(path) || fetch(event.request);
+  })());
+});
+
 // Shared by the page and service worker. Dates are local calendar dates.
 function notificationDay(offset = 0) {
   const d = new Date();
@@ -81,8 +123,8 @@ function scheduleDelivery() {
   deliveryQueue = deliveryQueue.catch(() => {}).then(deliverReminders);
   return deliveryQueue;
 }
-self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+
+
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'jansathi-check') event.waitUntil(scheduleDelivery());
 });

@@ -282,3 +282,29 @@ test('notification keys are stable per date and change on a new day', () => {
   assert.notEqual(first.key, app.notificationCandidates(records, '2026-12-28')[0].key);
   assert.equal(app.notificationDistance('invalid', '2026-12-27'), null);
 });
+
+test('PWA manifest declares standalone launch and both icon sizes', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'jansathi.webmanifest'), 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.start_url, './JanSathi.html');
+  for (const icon of manifest.icons) {
+    const png = fs.readFileSync(path.join(__dirname, icon.src));
+    assert.equal(png.readUInt32BE(16), Number(icon.sizes.split('x')[0]));
+    assert.equal(png.readUInt32BE(20), Number(icon.sizes.split('x')[1]));
+  }
+});
+
+test('PWA shell matches only application resources within its scope', () => {
+  const handlers = {};
+  const worker = fs.readFileSync(path.join(__dirname, 'jansathi-sw.js'), 'utf8');
+  const scope = 'https://example.test/app/';
+  const sandbox = { URL, self: { registration: { scope }, addEventListener: (name, fn) => handlers[name] = fn } };
+  vm.createContext(sandbox);
+  vm.runInContext(worker, sandbox);
+  const match = vm.runInContext('shellPath', sandbox);
+  assert.equal(match(scope + 'JanSathi.html?grievance=123', scope), scope + 'JanSathi.html');
+  assert.equal(match(scope, scope), scope + 'JanSathi.html');
+  assert.equal(match('https://other.test/JanSathi.html', scope), null);
+  assert.equal(match(scope + 'unrelated', scope), null);
+  assert.ok(handlers.install && handlers.activate && handlers.fetch && handlers.periodicsync);
+});
