@@ -28,30 +28,7 @@ function list(rs){return rs.length?rs.map(r=>'<div class="item"><div class="row"
 function filterRecords(){let q=document.getElementById('search').value.trim().toLowerCase(),s=document.getElementById('statusfilter').value;let matches=records.filter(r=>(s==='all'||state(r)===s)&&[r.title,r.ref,r.department].join(' ').toLowerCase().includes(q));document.getElementById('filtered').innerHTML=matches.length?list(matches):'<p class="empty">No matching grievances.</p>'}
 function alerts(){return records.filter(r=>(['overdue','due'].includes(state(r))||(r.status!=='Resolved'&&r.next&&days(r.next)<=0))).sort((a,b)=>days(a.deadline)-days(b.deadline))}
 function alertList(){return alerts().map(r=>'<div class="notice '+(state(r)==='overdue'?'red':'')+'"><strong>'+esc(r.title)+'</strong><br>'+ (r.next&&days(r.next)<=0&&days(r.deadline)>3?'Follow-up date reached':days(r.deadline)<0?Math.abs(days(r.deadline))+' day(s) overdue':days(r.deadline)===0?'Due today':'Due in '+days(r.deadline)+' day(s)')+'<br><button class="link" style="background:none;color:inherit;padding:4px 0" onclick="go(\'detail\',\''+r.id+'\')">View record →</button></div>').join('')||'<p class="muted">No upcoming or overdue deadlines.</p>'}
-function suggestComplaintCategory(title = '', description = '') {
-    const text = `${title} ${description}`.toLowerCase();
-
-    const rules = [
-        {
-            category: 'Water',
-            department: 'Water Board',
-            pattern: /water|tap|pipeline|leak|jal|paani|पानी|जल|नल/
-        },
-        {
-            category: 'Electricity',
-            department: 'Municipal Electricity',
-            pattern: /electric|power|street light|बिजली|विद्युत|बत्ती/
-        },
-        {
-            category: 'Roads',
-            department: 'Public Works',
-            pattern: /road|pothole|pavement|सड़क|सड़क|गड्ढा|रास्ता/
-        },
-        {
-            category: 'Sanitation',
-            department: 'Sanitation',
-            pattern: /garbage|waste|drain|sewage|kachra|कचरा|नाली|सफाई/
-        }
+function suggestComplaintCategory(title = '', description = '') {const text = `${title} ${description}`.toLowerCase(); const rules = [{category: 'Water',department: 'Water Board',pattern: /water|tap|pipeline|leak|jal|paani|पानी|जल|नल/},{category: 'Electricity',department: 'Municipal Electricity',pattern: /electric|power|street light|बिजली|विद्युत|बत्ती/},{category: 'Roads',department: 'Public Works',pattern: /road|pothole|pavement|सड़क|सड़क|गड्ढा|रास्ता/},{category: 'Sanitation',department: 'Sanitation',pattern: /garbage|waste|drain|sewage|kachra|कचरा|नाली|सफाई/}
     ];
 
     return rules.find(rule => rule.pattern.test(text)) || null;
