@@ -26,7 +26,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({planBulkFollowup, applyBulkFollowup, calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({normalizeSavedView, addSavedView, planBulkFollowup, applyBulkFollowup, calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -500,4 +500,19 @@ test('bulk application preserves records changed after preview', () => {
   const plan = app.planBulkFollowup(items, ['a'], '2026-12-30', '2026-12-27');
   const changed = [{ ...items[0], next: '2026-12-29' }];
   assert.equal(app.applyBulkFollowup(changed, plan)[0].next, '2026-12-29');
+});
+
+
+test('saved views normalize names and reject duplicates or invalid filters', () => {
+  const input = { name: ' Water ', query: ' leak ', status: 'overdue', sort: 'deadline' };
+  const views = app.addSavedView([], input);
+  assert.equal(views[0].name, 'Water');
+  assert.equal(views[0].query, 'leak');
+  assert.throws(() => app.addSavedView(views, { ...input, name: 'water' }));
+  assert.throws(() => app.normalizeSavedView({ ...input, status: 'unknown' }));
+});
+test('saved views enforce the view count limit without mutating the input', () => {
+  const views = Array.from({ length: 12 }, (_, i) => ({ name: 'View ' + i }));
+  assert.throws(() => app.addSavedView(views, { name: 'Extra', status: 'all', sort: 'recent' }));
+  assert.equal(views.length, 12);
 });

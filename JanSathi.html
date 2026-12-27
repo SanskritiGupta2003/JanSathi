@@ -268,6 +268,7 @@ if(page==='reports')app.innerHTML=head('Advanced reporting','Prepare complaint s
 if(page==='mapping')app.innerHTML=head('Complaint map','Explore locally recorded complaint locations.')+mappingView();
 if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r));
 if(page==='analytics')app.innerHTML=head('Grievance analytics','Explore trends in your locally recorded grievances.')+analyticsView();
+if(page==='records')app.insertAdjacentHTML('beforeend',savedViewsPanel());
 bind();if(page==='bulk-followup')bindBulkFollowup();if(page==='csv-import')bindCSVImport();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
 const hi={'Dashboard':'डैशबोर्ड','My grievances':'मेरी शिकायतें','Reminder center':'अनुस्मारक केंद्र','Official channels':'आधिकारिक पोर्टल','Citizen workspace':'नागरिक कार्यक्षेत्र','Local demo':'स्थानीय डेमो','Grievance dashboard':'शिकायत डैशबोर्ड','Your personal follow-through overview.':'अपनी शिकायतों की प्रगति देखें।','+ Add grievance':'+ शिकायत जोड़ें','Keep every follow-up on track':'हर अनुवर्ती कार्रवाई पर नज़र रखें','Record references, monitor deadlines and preserve resolution proof.':'संदर्भ संख्या, समय सीमा और समाधान का प्रमाण सहेजें।','View reminders':'अनुस्मारक देखें','Total records':'कुल रिकॉर्ड','Open records':'लंबित रिकॉर्ड','Overdue':'समय सीमा पार','Resolved':'समाधान हुआ','Recent grievances':'हाल की शिकायतें','View all':'सभी देखें','Attention needed':'ध्यान आवश्यक','Record a grievance':'शिकायत दर्ज करें','Complaint title':'शिकायत का शीर्षक','Reference number':'संदर्भ संख्या','Department':'विभाग','Submission date':'जमा करने की तारीख','Expected response date':'अपेक्षित उत्तर की तारीख','Official portal':'आधिकारिक पोर्टल','Category':'श्रेणी','Description':'विवरण','Save record':'रिकॉर्ड सहेजें','Cancel':'रद्द करें','Record overview':'रिकॉर्ड का विवरण','Draft follow-up':'अनुवर्ती संदेश बनाएँ','Export history':'इतिहास डाउनलोड करें','Update deadline':'समय सीमा बदलें','Next follow-up date':'अगली अनुवर्ती तारीख','Save date':'तारीख सहेजें','Timeline':'समयरेखा','Evidence vault':'प्रमाण संग्रह','Attach':'संलग्न करें','Evidence-based closure':'प्रमाण के साथ बंद करें','Close grievance':'शिकायत बंद करें','Resolution date':'समाधान की तारीख','Run reminder check':'अनुस्मारक जाँचें','Upcoming and overdue':'आगामी और समय सीमा पार','Reminder activity':'अनुस्मारक गतिविधि','Due soon':'जल्द देय','On track':'समय पर','Record activity':'गतिविधि दर्ज करें','Save activity':'गतिविधि सहेजें','Record completeness':'रिकॉर्ड की पूर्णता','Closed':'बंद'};
 Object.assign(hi,{'Clear filters':'फ़िल्टर हटाएँ','Draft language':'मसौदे की भाषा','Editable follow-up draft':'संपादन योग्य अनुवर्ती मसौदा','Copy draft':'मसौदा कॉपी करें','Export workspace':'कार्यस्थान डाउनलोड करें','Sort grievances':'शिकायतें क्रमबद्ध करें','Newest first':'नवीनतम पहले','Earliest deadline':'सबसे निकट समय सीमा','Title A–Z':'शीर्षक A–Z','Edit record details':'रिकॉर्ड का विवरण बदलें','Save details':'विवरण सहेजें','Print record':'रिकॉर्ड प्रिंट करें','Activity date':'गतिविधि की तारीख','Search title, reference or department':'शीर्षक, संदर्भ या विभाग खोजें','Deadline status':'समय सीमा की स्थिति','All statuses':'सभी स्थितियाँ','Export history':'इतिहास डाउनलोड करें'});
@@ -1382,6 +1383,88 @@ function bindBulkFollowup() {
   document.querySelectorAll('.bulkchoice').forEach(box => box.onchange = clearBulkPreview);
 }
 
+const VIEW_STATUSES = ['all', 'open', 'pending', 'due', 'overdue', 'resolved'];
+const VIEW_SORTS = ['recent', 'deadline', 'title'];
+let savedViews = [];
+function normalizeSavedView(input) {
+  const name = String(input.name || '').trim();
+  if (!name || name.length > 40) throw new Error('Enter a view name of 1–40 characters.');
+  if (!VIEW_STATUSES.includes(input.status) || !VIEW_SORTS.includes(input.sort))
+    throw new Error('Choose a valid status and sort order.');
+  return { name, query: String(input.query || '').trim().slice(0, 120), status: input.status, sort: input.sort };
+}
+function addSavedView(views, input) {
+  const view = normalizeSavedView(input);
+  if (views.some(v => v.name.toLowerCase() === view.name.toLowerCase()))
+    throw new Error('A view with this name already exists.');
+  if (views.length >= 12) throw new Error('Save up to 12 views.');
+  return [...views, view];
+}
+function savedViewsPanel() {
+  return '<section class="panel"><h2>Saved complaint views</h2><p class="footnote">Save the current search, status and sort settings in this browser.</p>' +
+    '<label class="field" for="viewselect">Saved view</label><select id="viewselect">' +
+    '<option value="">Choose a view</option>' + savedViews.map((view, i) =>
+      '<option value="' + i + '">' + esc(view.name) + '</option>').join('') + '</select>' +
+    '<div class="actions"><button class="secondary" onclick="applySavedView()">Apply view</button>' +
+    '<button class="secondary" onclick="removeSavedView()">Remove view</button></div>' +
+    '<label class="field" for="viewname">New view name</label><input id="viewname" maxlength="40" placeholder="e.g. Overdue water">' +
+    '<div class="actions"><button onclick="saveCurrentView()">Save current filters</button></div>' +
+    '<p id="viewstatus" role="status"></p></section>';
+}
+function applySavedView() {
+  const choice = document.getElementById('viewselect').value;
+  if (choice === '' || !savedViews[Number(choice)]) return;
+  const view = savedViews[Number(choice)];
+  document.getElementById('search').value = view.query;
+  document.getElementById('statusfilter').value = view.status;
+  document.getElementById('sortrecords').value = view.sort;
+  filterRecords();
+  document.getElementById('viewstatus').textContent = 'View applied: ' + view.name;
+}
+async function persistSavedViews(next) {
+  await notificationStoreWrite('savedComplaintViews', next);
+  savedViews = next;
+}
+function refreshSavedViewOptions() {
+  const select = document.getElementById('viewselect');
+  if (!select) return;
+  select.innerHTML = '<option value="">Choose a view</option>' + savedViews.map((view, i) =>
+    '<option value="' + i + '">' + esc(view.name) + '</option>').join('');
+}
+async function saveCurrentView() {
+  const status = document.getElementById('viewstatus');
+  try {
+    const next = addSavedView(savedViews, {
+      name: document.getElementById('viewname').value,
+      query: document.getElementById('search').value,
+      status: document.getElementById('statusfilter').value,
+      sort: document.getElementById('sortrecords').value
+    });
+    await persistSavedViews(next);
+    refreshSavedViewOptions();
+    document.getElementById('viewname').value = '';
+    status.textContent = 'View saved.';
+  } catch (error) { status.textContent = error.message || 'Could not save view.'; }
+}
+async function removeSavedView() {
+  const choice = document.getElementById('viewselect').value;
+  const status = document.getElementById('viewstatus');
+  if (choice === '') { status.textContent = 'Choose a saved view first.'; return; }
+  try {
+    await persistSavedViews(savedViews.filter((_, i) => i !== Number(choice)));
+    refreshSavedViewOptions();
+    status.textContent = 'Saved view removed. Complaints are unchanged.';
+  } catch (error) { status.textContent = 'Could not remove view.'; }
+}
+async function initializeSavedViews() {
+  const stored = await notificationStoreRead('savedComplaintViews');
+  if (!Array.isArray(stored)) return;
+  for (const item of stored.slice(0, 12)) {
+    try { savedViews = addSavedView(savedViews, item); } catch (error) {}
+  }
+  refreshSavedViewOptions();
+}
+
 let analyticsRange = { from: '', to: '' };
 
 function calendarDistance(start, end) {
@@ -2028,6 +2111,7 @@ async function checkReminders(manual=false){queueBrowserNotifications().catch(()
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>go(b.dataset.page));
 let req=indexedDB.open('JanSathiWorkspace',1);req.onupgradeneeded=()=>req.result.createObjectStore('workspace');req.onerror=()=>{app.innerHTML='<p>Browser storage unavailable. Open this file in a browser with IndexedDB enabled.</p>'};req.onsuccess=()=>{db=req.result;let q=db.transaction('workspace').objectStore('workspace').get('data');q.onsuccess=async()=>{if(q.result){records=q.result.records;reminderLog=q.result.reminderLog||[]}else{records=seed();await save()}await checkReminders();render();
   initializeAppearance();
+  initializeSavedViews().catch(()=>{});
   initializeBrowserNotifications().catch(()=>{});
   initializePwa().catch(()=>{});
   const requested = new URLSearchParams(location.search).get('grievance');
