@@ -23,6 +23,15 @@
 .report-record td,.report-record th{border:1px solid #dce5e8;padding:6px;text-align:left}
 .report-record dl{display:grid;grid-template-columns:10em 1fr;gap:4px 8px}
 .report-record dd{margin:0;overflow-wrap:anywhere}
+
+.dashboard-stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.dash-ring{width:150px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;margin:18px auto}
+.dash-ring span{width:95px;aspect-ratio:1;border-radius:50%;background:white;display:grid;place-items:center;font-size:28px;font-weight:700}
+.dash-legend{font-size:13px;padding:7px 10px}
+.dash-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.dash-month{display:grid;grid-template-columns:65px minmax(40px,1fr) 28px;align-items:center;gap:9px;width:100%;background:transparent;color:#182e3c;text-align:left;padding:9px 0}
+.dash-track{display:flex;height:13px;background:#e2eceb;border-radius:7px;overflow:hidden}
+.dash-track i{display:block;height:100%}
 </style></head><body>
 <aside><div class="brand"><span>J</span>JanSathi</div><button class="nav active" data-page="dashboard">◫ &nbsp; Dashboard</button><button class="nav" data-page="records">▤ &nbsp; My grievances</button><button class="nav" data-page="reminders">◷ &nbsp; Reminder center</button><button class="nav" data-page="reports">▤ &nbsp; Reports</button><button class="nav" data-page="mapping">⌖ &nbsp; Complaint map</button><button class="nav" data-page="analytics">▥ &nbsp; Analytics</button><button class="nav" data-page="portals">↗ &nbsp; Official channels</button><div class="sidefoot">Personal workspace<br>Data stays in this browser.<br>No government login required.</div></aside>
 <main><div class="top"><span>Citizen workspace</span><div class="actions" style="margin:0"><button class="secondary" id="language" onclick="toggleLanguage()">हिंदी</button><span class="pill" id="mode">Local demo</span></div></div><section id="pwabar" class="panel" aria-label="App availability">
@@ -171,8 +180,9 @@ function openMetric(i){go('records');document.getElementById('statusfilter').val
 function resetFilters(){document.getElementById('search').value='';document.getElementById('statusfilter').value='all';document.getElementById('sortrecords').value='recent';filterRecords()}
 function alerts(){return records.filter(r=>(['overdue','due'].includes(state(r))||(r.status!=='Resolved'&&r.next&&days(r.next)<=3))).sort((a,b)=>days(a.deadline)-days(b.deadline))}
 function alertList(){return alerts().map(r=>'<div class="notice '+(state(r)==='overdue'?'red':'')+'"><strong>'+esc(r.title)+'</strong><br>'+ (r.next&&days(r.next)<=3&&days(r.deadline)>3?(days(r.next)<=0?'Follow-up date reached':'Follow-up in '+days(r.next)+' day(s)'):days(r.deadline)<0?Math.abs(days(r.deadline))+' day(s) overdue':days(r.deadline)===0?'Due today':'Due in '+days(r.deadline)+' day(s)')+'<br><button class="link" style="background:none;color:inherit;padding:4px 0" onclick="go(\'detail\',\''+r.id+'\')">View record →</button></div>').join('')||'<p class="muted">No upcoming or overdue deadlines.</p>'}
-function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(['detail','add'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
-if(page==='dashboard'){let counts=[records.length,records.filter(x=>x.status!=='Resolved').length,records.filter(x=>state(x)==='overdue').length,records.filter(x=>state(x)==='resolved').length];app.innerHTML=head('Grievance dashboard','Your personal follow-through overview.',btn('+ Add grievance',"go('add')",'')+btn('Export workspace','exportWorkspace()')+btn('Backup with evidence','downloadBackup()')+btn('Restore backup','openRestore()'))+'<div class="hero"><div><h2>Keep every follow-up on track</h2><p>Record references, monitor deadlines and preserve resolution proof.</p></div>'+btn('View reminders',"go('reminders')",'')+'</div><div class="stats">'+['Total records','Open records','Overdue','Resolved'].map((x,i)=>'<button class="card metric" onclick="openMetric('+i+')"><label><i style="background:'+['#367a8c','#c18a29','#b84e36','#21835c'][i]+'"></i>'+x+'</label><b>'+counts[i]+'</b></button>').join('')+'</div>'+plannerPanel()+'<div class="grid"><section class="panel"><div class="row"><h2>Recent grievances</h2>'+btn('View all',"go('records')")+'</div>'+list(records.slice(0,5))+'</section><section class="panel"><h2>Attention needed</h2>'+alertList()+'</section></div>'}
+function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
+if(page==='dashboard')app.innerHTML=dashboardView();
+if(page==='dashboard-drilldown')app.innerHTML=dashboardDrillView();
 if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",''))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
 if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea>'+locationFields()+'<div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
 if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel();
@@ -189,6 +199,7 @@ Object.assign(hi,{'Analytics':'विश्लेषण','Reporting period':'र
 Object.assign(hi,{'Browser notifications':'ब्राउज़र सूचनाएँ','Enable notifications':'सूचनाएँ चालू करें','Disable':'बंद करें'});
 Object.assign(hi,{'Complaint map':'शिकायत मानचित्र','Complaint location':'शिकायत का स्थान','Area statistics':'क्षेत्र के आँकड़े'});
 Object.assign(hi,{'Reports':'रिपोर्ट','Report settings':'रिपोर्ट सेटिंग','Report preview':'रिपोर्ट पूर्वावलोकन','Print / Save as PDF':'प्रिंट / PDF सहेजें','Complaint CSV':'शिकायत CSV','Evidence index CSV':'प्रमाण सूची CSV'});
+Object.assign(hi,{'Total complaints':'कुल शिकायतें','Pending complaints':'लंबित शिकायतें','Resolved complaints':'समाधान हुई शिकायतें','Overdue complaints':'समय सीमा पार शिकायतें','Resolution percentage':'समाधान प्रतिशत','Complaint status':'शिकायत की स्थिति','Dashboard period':'डैशबोर्ड अवधि'});
 function toggleLanguage(){language=language==='en'?'hi':'en';render()}
 function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
 function labelControls(){let n=0;document.querySelectorAll('label.field').forEach(l=>{if(l.htmlFor)return;let el=l.nextElementSibling;if(el&&['INPUT','SELECT','TEXTAREA'].includes(el.tagName)){if(!el.id)el.id='field-'+(++n);l.htmlFor=el.id}});document.querySelectorAll('.nav').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
@@ -674,6 +685,117 @@ if (typeof window !== 'undefined') {
     document.body.classList.remove('printing-report');
     document.getElementById('printreport').innerHTML = '';
   });
+}
+
+let dashboardRange = { from: '', to: '' };
+let dashboardDrill = { kind: 'all', value: '' };
+
+function dashboardData(items, range = {}) {
+  const { from = '', to = '' } = range;
+  if (from && to && from > to) throw new Error('From date must precede To date.');
+  const selected = items.filter(r => (!from || r.submitted >= from) && (!to || r.submitted <= to));
+  const counts = { total: selected.length, pending: 0, resolved: 0, overdue: 0 };
+  const buckets = { pending: 0, due: 0, overdue: 0, resolved: 0 };
+  const months = new Map();
+  for (const r of selected) {
+    const current = state(r);
+    if (Object.hasOwn(buckets, current)) buckets[current]++;
+    if (current === 'resolved') counts.resolved++;
+    else counts.pending++;
+    if (current === 'overdue') counts.overdue++;
+    const month = r.submitted.slice(0, 7);
+    if (!months.has(month)) months.set(month, { month, total: 0, resolved: 0 });
+    const row = months.get(month);
+    row.total++;
+    if (current === 'resolved') row.resolved++;
+  }
+  return { selected, counts, buckets,
+    rate: counts.total ? Math.round(counts.resolved / counts.total * 100) : 0,
+    months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)) };
+}
+function dashboardSubset(items, range, drill) {
+  const data = dashboardData(items, range);
+  return data.selected.filter(r => {
+    if (drill.kind === 'month') return r.submitted.slice(0, 7) === drill.value;
+    if (drill.kind === 'pending') return r.status !== 'Resolved';
+    if (drill.kind === 'resolved') return r.status === 'Resolved';
+    if (drill.kind === 'overdue') return state(r) === 'overdue';
+    if (drill.kind === 'bucket') return state(r) === drill.value;
+    return true;
+  });
+}
+function dashboardCharts(data) {
+  const colors = { pending: '#29778b', due: '#d29a32', overdue: '#b84e36', resolved: '#21835c' };
+  const labels = { pending: 'On track', due: 'Due soon', overdue: 'Overdue', resolved: 'Resolved' };
+  let end = 0;
+  const segments = Object.entries(data.buckets).map(([key, count]) => {
+    const start = end;
+    end += data.counts.total ? count / data.counts.total * 100 : 0;
+    return colors[key] + ' ' + start + '% ' + end + '%';
+  });
+  const background = data.counts.total ? 'conic-gradient(' + segments.join(',') + ')' : '#e2eceb';
+  const legend = Object.entries(data.buckets).map(([key, count]) =>
+    '<button class="secondary dash-legend" onclick="openDashboardDrill(\'bucket\',\'' + key + '\')">' +
+    '<i style="background:' + colors[key] + '"></i>' + labels[key] + ' · ' + count + '</button>').join('');
+  const max = Math.max(1, ...data.months.map(row => row.total));
+  const bars = data.months.map(row => {
+    const resolved = row.resolved / max * 100;
+    const open = (row.total - row.resolved) / max * 100;
+    return '<button class="dash-month" onclick="openDashboardDrill(\'month\',\'' + esc(row.month) + '\')">' +
+      '<span>' + esc(row.month) + '</span><span class="dash-track" aria-hidden="true">' +
+      '<i style="width:' + resolved + '%;background:#21835c"></i><i style="width:' + open +
+      '%;background:#29778b"></i></span><strong>' + row.total + '</strong></button>';
+  }).join('');
+  return '<div class="grid"><section class="panel"><h2>Complaint status</h2>' +
+    '<div class="dash-ring" role="img" aria-label="Status distribution for ' + data.counts.total +
+    ' complaints" style="background:' + background + '"><span>' + data.counts.total + '</span></div>' +
+    '<div class="actions">' + legend + '</div></section><section class="panel"><h2>Monthly submissions</h2>' +
+    '<p class="footnote">Green is resolved, blue is open. Select a month to view records.</p>' +
+    (bars || '<p class="empty">No submissions in this period.</p>') + '</section></div>';
+}
+function dashboardView() {
+  const data = dashboardData(records, dashboardRange);
+  const metrics = [['Total complaints', data.counts.total, 'all'],
+    ['Pending complaints', data.counts.pending, 'pending'],
+    ['Resolved complaints', data.counts.resolved, 'resolved'],
+    ['Overdue complaints', data.counts.overdue, 'overdue'],
+    ['Resolution percentage', data.rate + '%', 'resolved']];
+  return head('Grievance dashboard', 'Track complaint progress across your selected period.',
+    btn('+ Add grievance', "go('add')", '') + btn('Export workspace', 'exportWorkspace()') +
+    btn('Backup with evidence', 'downloadBackup()') + btn('Restore backup', 'openRestore()')) +
+    '<section class="panel"><h2>Dashboard period</h2><div class="formgrid">' +
+    '<div><label class="field" for="dashfrom">From submission date</label><input id="dashfrom" type="date" value="' +
+    esc(dashboardRange.from) + '"></div><div><label class="field" for="dashto">To submission date</label>' +
+    '<input id="dashto" type="date" value="' + esc(dashboardRange.to) + '"></div></div><div class="actions">' +
+    '<button onclick="applyDashboardRange()">Apply dates</button>' +
+    '<button class="secondary" onclick="dashboardPreset(30)">Last 30 days</button>' +
+    '<button class="secondary" onclick="dashboardPreset(90)">Last 90 days</button>' +
+    '<button class="secondary" onclick="dashboardPreset(0)">All dates</button></div>' +
+    '<p id="dashmessage" role="status"></p></section><div class="stats dashboard-stats">' + metrics.map(([name, value, kind]) =>
+      '<button class="card metric" onclick="openDashboardDrill(\'' + kind + '\')"><label>' +
+      esc(name) + '</label><b>' + esc(value) + '</b></button>').join('') + '</div>' +
+    '<p class="footnote">Pending includes overdue and due-soon complaints. Resolution percentage is resolved divided by total.</p>' +
+    dashboardCharts(data) + plannerPanel() + '<div class="grid"><section class="panel"><div class="row">' +
+    '<h2>Recent grievances</h2>' + btn('View all', "go('records')") + '</div>' + list(data.selected.slice(0, 5)) +
+    '</section><section class="panel"><h2>Attention needed</h2>' + alertList() + '</section></div>';
+}
+function applyDashboardRange() {
+  const range = { from: document.getElementById('dashfrom').value, to: document.getElementById('dashto').value };
+  try { dashboardData(records, range); dashboardRange = range; render(); }
+  catch (error) { document.getElementById('dashmessage').textContent = error.message; }
+}
+function dashboardPreset(daysBack) {
+  dashboardRange = { from: daysBack ? dateAt(1 - daysBack) : '', to: daysBack ? dateAt() : '' };
+  render();
+}
+function openDashboardDrill(kind, value = '') {
+  dashboardDrill = { kind, value };
+  go('dashboard-drilldown');
+}
+function dashboardDrillView() {
+  const matches = dashboardSubset(records, dashboardRange, dashboardDrill);
+  return head('Dashboard records', matches.length + ' matching complaints.',
+    btn('Back to dashboard', "go('dashboard')")) + '<section class="panel">' + list(matches) + '</section>';
 }
 
 let analyticsRange = { from: '', to: '' };

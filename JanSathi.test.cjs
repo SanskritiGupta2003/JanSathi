@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -372,4 +372,27 @@ test('printable report escapes complaint text and keeps attachments indexed per 
   assert.ok(report.includes('&lt;Water&gt;'));
   assert.ok(report.includes('Evidence attachment index'));
   assert.equal((report.match(/one.txt/g) || []).length, 1);
+});
+
+test('dashboard metrics distinguish pending from overdue and calculate resolution share', () => {
+  const records = [
+    { submitted: '2026-01-01', deadline: app.dateAt(-2), status: 'Pending' },
+    { submitted: '2026-01-02', deadline: app.dateAt(2), status: 'Pending' },
+    { submitted: '2026-02-01', deadline: app.dateAt(5), status: 'Resolved' }
+  ];
+  const data = app.dashboardData(records);
+  assert.equal(data.counts.total, 3);
+  assert.equal(data.counts.pending, 2);
+  assert.equal(data.counts.overdue, 1);
+  assert.equal(data.rate, 33);
+  assert.equal(data.buckets.due, 1);
+  assert.equal(data.months.length, 2);
+  assert.equal(app.dashboardSubset(records, {}, { kind: 'month', value: '2026-01' }).length, 2);
+  assert.equal(app.dashboardSubset(records, {}, { kind: 'overdue' }).length, 1);
+});
+test('dashboard respects inclusive date filters and empty periods', () => {
+  const records = [{ submitted: '2026-01-01', deadline: app.dateAt(5), status: 'Pending' }];
+  assert.equal(app.dashboardData(records, { from: '2026-01-01', to: '2026-01-01' }).counts.total, 1);
+  assert.equal(app.dashboardData(records, { from: '2026-02-01' }).rate, 0);
+  assert.throws(() => app.dashboardData(records, { from: '2026-02-01', to: '2026-01-01' }));
 });
