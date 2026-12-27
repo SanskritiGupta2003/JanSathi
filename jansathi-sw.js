@@ -1,5 +1,5 @@
 const SHELL_PREFIX = 'jansathi-shell-';
-const SHELL_CACHE = SHELL_PREFIX + 'fda9d82fd567';
+const SHELL_CACHE = SHELL_PREFIX + '5a94f18b6960';
 // The build creates a new cache version whenever the application shell changes.
 const SHELL_FILES = ['./JanSathi.html', './jansathi.webmanifest', './jansathi-192.png', './jansathi-512.png'];
 function shellPath(url, scope) {

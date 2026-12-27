@@ -33,7 +33,7 @@
 .dash-track{display:flex;height:13px;background:#e2eceb;border-radius:7px;overflow:hidden}
 .dash-track i{display:block;height:100%}
 </style></head><body>
-<aside><div class="brand"><span>J</span>JanSathi</div><button class="nav active" data-page="dashboard">◫ &nbsp; Dashboard</button><button class="nav" data-page="records">▤ &nbsp; My grievances</button><button class="nav" data-page="reminders">◷ &nbsp; Reminder center</button><button class="nav" data-page="reports">▤ &nbsp; Reports</button><button class="nav" data-page="mapping">⌖ &nbsp; Complaint map</button><button class="nav" data-page="analytics">▥ &nbsp; Analytics</button><button class="nav" data-page="portals">↗ &nbsp; Official channels</button><div class="sidefoot">Personal workspace<br>Data stays in this browser.<br>No government login required.</div></aside>
+<aside><div class="brand"><span>J</span>JanSathi</div><button class="nav active" data-page="dashboard">◫ &nbsp; Dashboard</button><button class="nav" data-page="records">▤ &nbsp; My grievances</button><button class="nav" data-page="reminders">◷ &nbsp; Reminder center</button><button class="nav" data-page="departments">▥ &nbsp; Departments</button><button class="nav" data-page="reports">▤ &nbsp; Reports</button><button class="nav" data-page="mapping">⌖ &nbsp; Complaint map</button><button class="nav" data-page="analytics">▥ &nbsp; Analytics</button><button class="nav" data-page="portals">↗ &nbsp; Official channels</button><div class="sidefoot">Personal workspace<br>Data stays in this browser.<br>No government login required.</div></aside>
 <main><div class="top"><span>Citizen workspace</span><div class="actions" style="margin:0"><button class="secondary" id="language" onclick="toggleLanguage()">हिंदी</button><span class="pill" id="mode">Local demo</span></div></div><section id="pwabar" class="panel" aria-label="App availability">
 <div class="row"><small id="pwastatus" role="status">Preparing offline support.</small>
 <div class="actions" style="margin:0"><button id="pwainstall" hidden onclick="installPwa()">Install JanSathi</button>
@@ -180,14 +180,16 @@ function openMetric(i){go('records');document.getElementById('statusfilter').val
 function resetFilters(){document.getElementById('search').value='';document.getElementById('statusfilter').value='all';document.getElementById('sortrecords').value='recent';filterRecords()}
 function alerts(){return records.filter(r=>(['overdue','due'].includes(state(r))||(r.status!=='Resolved'&&r.next&&days(r.next)<=3))).sort((a,b)=>days(a.deadline)-days(b.deadline))}
 function alertList(){return alerts().map(r=>'<div class="notice '+(state(r)==='overdue'?'red':'')+'"><strong>'+esc(r.title)+'</strong><br>'+ (r.next&&days(r.next)<=3&&days(r.deadline)>3?(days(r.next)<=0?'Follow-up date reached':'Follow-up in '+days(r.next)+' day(s)'):days(r.deadline)<0?Math.abs(days(r.deadline))+' day(s) overdue':days(r.deadline)===0?'Due today':'Due in '+days(r.deadline)+' day(s)')+'<br><button class="link" style="background:none;color:inherit;padding:4px 0" onclick="go(\'detail\',\''+r.id+'\')">View record →</button></div>').join('')||'<p class="muted">No upcoming or overdue deadlines.</p>'}
-function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
+function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='department-records'&&b.dataset.page==='departments')||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
 if(page==='dashboard')app.innerHTML=dashboardView();
 if(page==='dashboard-drilldown')app.innerHTML=dashboardDrillView();
 if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",''))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
-if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea>'+locationFields()+'<div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
+if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Education</option><option>Electricity</option><option>Roads</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea>'+locationFields()+'<div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
 if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel();
 if(page==='portals')app.innerHTML=head('Official channels','Open the official site and submit or check status there.')+['CPGRAMS|https://pgportal.gov.in/|Central public grievances','MP CM Helpline|https://cmhelpline.mp.gov.in/|Madhya Pradesh grievance channel'].map(s=>{let [n,u,d]=s.split('|');return '<section class="panel row"><div><h2>'+n+'</h2><p class="muted">'+d+'</p></div><a target="_blank" rel="noopener noreferrer" href="'+u+'">Open official site ↗</a></section>'}).join('')+'<p class="footnote">Availability and escalation rules depend on the channel. JanSathi does not access government accounts.</p>';
 if(page==='detail'&&r){let complete=[!!r.ref, r.files.length>0,!!r.deadline,r.events.some(e=>e.name==='Follow-up recorded')].filter(Boolean).length;app.innerHTML=head(esc(r.title),esc(r.ref)+' · '+esc(r.department),btn('← All records',"go('records')"))+'<div class="grid"><div><section class="panel" id="recordoverview"><div class="row"><h2>Record overview</h2>'+tag(r)+'</div><p>'+esc(r.description)+'</p><small>Submitted '+fmt(r.submitted)+' · Expected response '+fmt(r.deadline)+'</small><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(r.portal)+'">Open official channel ↗</a>'+btn('Draft follow-up','showDraft()')+btn('Export history','exportHistory()')+btn('Individual report',"go('reports',selected)")+btn('Print record','window.print()')+'</div><form id="deadlineform"><label class="field">Expected response date</label><div class="row"><input type="date" name="deadline" required value="'+esc(r.deadline)+'"><button>Update deadline</button></div></form><details><summary>Edit record details</summary><form id="editrecord"><label class="field">Complaint title</label><input name="title" required maxlength="120" value="'+esc(r.title)+'"><label class="field">Department</label><input name="department" required maxlength="100" value="'+esc(r.department)+'"><label class="field">Description</label><textarea name="description">'+esc(r.description)+'</textarea><div class="actions"><button>Save details</button></div></form></details><div id="draft"></div><form id="followdate"><label class="field">Next follow-up date</label><div class="row"><input type="date" name="next" id="nextfollowdate" required value="'+esc(r.next||r.deadline)+'"><button>Save date</button></div><div class="actions" aria-label="Suggested follow-up intervals"><button type="button" class="secondary" onclick="suggestFollowup(1)">Tomorrow</button><button type="button" class="secondary" onclick="suggestFollowup(3)">In 3 days</button><button type="button" class="secondary" onclick="suggestFollowup(7)">In 7 days</button></div><div class="actions"><button type="button" class="secondary" onclick="clearFollowup()">Clear date</button></div></form></section><section class="panel"><h2>Timeline</h2><div class="formgrid"><div><label class="field" for="timelinefilter">Activity type</label><select id="timelinefilter" onchange="refreshTimeline()"><option value="all">All activity</option><option value="follow">Follow-ups</option><option value="response">Department responses</option><option value="other">Other activity</option></select></div><div><label class="field" for="timelineorder">Timeline order</label><select id="timelineorder" onchange="refreshTimeline()"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div></div><label class="field" for="timelinesearch">Search activity notes</label><input id="timelinesearch" oninput="refreshTimeline()" placeholder="Search activity"><div class="formgrid"><div><label class="field" for="timelinefrom">From date</label><input type="date" id="timelinefrom" onchange="refreshTimeline()"></div><div><label class="field" for="timelineto">To date</label><input type="date" id="timelineto" onchange="refreshTimeline()"></div></div><button type="button" class="secondary" onclick="resetTimelineFilters()">Clear timeline filters</button><p class="footnote" id="timelinecount" role="status">'+r.events.length+' of '+r.events.length+' activities</p><div id="timelineitems">'+timelineEntries(r.events)+'</div><form id="eventform"><label class="field">Record activity</label><select name="kind"><option>Follow-up recorded</option><option>Acknowledgement received</option><option>Department response</option></select><label class="field">Activity date</label><input type="date" name="activityDate" required min="'+esc(r.submitted)+'" max="'+dateAt()+'" value="'+dateAt()+'"><input name="note" required placeholder="What happened?"><div class="actions"><button>Save activity</button></div></form></section></div><div>'+checklistPanel(r)+'<section class="panel" id="evidencevault"><h2>Evidence vault</h2><label class="field" for="evidencesearch">Search filenames</label><input id="evidencesearch" oninput="refreshEvidence()" placeholder="File name"><label class="field" for="evidencefilter">Filter evidence type</label><select id="evidencefilter" onchange="refreshEvidence()"><option value="all">All evidence</option><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><p class="footnote" id="evidencecount" role="status">'+r.files.length+' attachments</p><div id="evidenceitems">'+evidenceList(r)+'</div><form id="fileform"><label class="field">Attach evidence (max 5 MB)</label><input type="file" name="file" accept="image/*,application/pdf,text/plain" required><label class="field">Evidence type</label><select name="type"><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><div class="actions"><button>Attach</button></div></form></section>'+(r.status!=='Resolved'?'<section class="panel"><h2>Evidence-based closure</h2><form id="closeform"><label class="field">Resolution date</label><input type="date" name="date" value="'+dateAt()+'" required><label class="field"><input type="checkbox" name="confirm" required style="width:auto"> I confirm the issue is resolved.</label><div class="actions"><button>Close grievance</button></div><p class="footnote">Attach evidence with type Resolution proof first.</p></form></section>':'<section class="panel"><h2>Closed</h2><p>History and evidence remain available.</p></section>')+'</div></div>'}
+if(page==='departments')app.innerHTML=head('Department statistics','Compare complaint volume and resolution across departments.')+departmentStatsView();
+if(page==='department-records')app.innerHTML=departmentRecordsView();
 if(page==='reports')app.innerHTML=head('Advanced reporting','Prepare complaint summaries and evidence indexes.')+reportView();
 if(page==='mapping')app.innerHTML=head('Complaint map','Explore locally recorded complaint locations.')+mappingView();
 if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r));
@@ -200,8 +202,9 @@ Object.assign(hi,{'Browser notifications':'ब्राउज़र सूचन
 Object.assign(hi,{'Complaint map':'शिकायत मानचित्र','Complaint location':'शिकायत का स्थान','Area statistics':'क्षेत्र के आँकड़े'});
 Object.assign(hi,{'Reports':'रिपोर्ट','Report settings':'रिपोर्ट सेटिंग','Report preview':'रिपोर्ट पूर्वावलोकन','Print / Save as PDF':'प्रिंट / PDF सहेजें','Complaint CSV':'शिकायत CSV','Evidence index CSV':'प्रमाण सूची CSV'});
 Object.assign(hi,{'Total complaints':'कुल शिकायतें','Pending complaints':'लंबित शिकायतें','Resolved complaints':'समाधान हुई शिकायतें','Overdue complaints':'समय सीमा पार शिकायतें','Resolution percentage':'समाधान प्रतिशत','Complaint status':'शिकायत की स्थिति','Dashboard period':'डैशबोर्ड अवधि'});
+Object.assign(hi,{'Departments':'विभाग','Department statistics':'विभाग के आँकड़े','Department comparison':'विभागों की तुलना','Department classification':'विभाग वर्गीकरण','Statistics group':'आँकड़ा समूह'});
 function toggleLanguage(){language=language==='en'?'hi':'en';render()}
-function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
+function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',departments:'Departments',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
 function labelControls(){let n=0;document.querySelectorAll('label.field').forEach(l=>{if(l.htmlFor)return;let el=l.nextElementSibling;if(el&&['INPUT','SELECT','TEXTAREA'].includes(el.tagName)){if(!el.id)el.id='field-'+(++n);l.htmlFor=el.id}});document.querySelectorAll('.nav').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
 function bind(){let f=document.getElementById('addform');if(f)f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(v.submitted>dateAt())return toast('Submission cannot be in the future.');if(v.deadline<v.submitted)return toast('Response date must follow submission.');if(records.some(r=>r.ref.trim().toLowerCase()===v.ref.trim().toLowerCase()&&r.department.trim().toLowerCase()===v.department.trim().toLowerCase()))return toast('This reference already exists for this department.');let location;
 try { location = parseLocation(v); } catch (error) { return toast(error.message); }
@@ -798,6 +801,122 @@ function dashboardDrillView() {
     btn('Back to dashboard', "go('dashboard')")) + '<section class="panel">' + list(matches) + '</section>';
 }
 
+const DEPARTMENT_GROUPS = ['Education', 'Electricity', 'Water', 'Roads', 'Other'];
+let departmentRange = { from: '', to: '' };
+let departmentDrill = '';
+
+function departmentGroup(record) {
+  if (DEPARTMENT_GROUPS.includes(record.sector)) return record.sector;
+  const department = String(record.department || '').toLowerCase();
+  const category = String(record.category || '').toLowerCase();
+  const rules = [
+    ['Education', /\b(education|schools?|colleges?|universit(?:y|ies))\b|शिक्षा|विद्यालय|स्कूल/],
+    ['Electricity', /\b(electricity|electric|electrical|power|energy)\b|बिजली|विद्युत/],
+    ['Water', /\b(water|jal board|jal supply|waterworks)\b|जल|पानी/],
+    ['Roads', /\b(roads?|highways?|transport roads)\b|सड़क|सड़क/]
+  ];
+  for (const [group, pattern] of rules) if (pattern.test(department)) return group;
+  for (const [group, pattern] of rules) if (pattern.test(category)) return group;
+  if (/\b(public works|pwd)\b/.test(department) &&
+      /\b(road|street|pothole|highway)\b|सड़क|सड़क/.test(String(record.title || '').toLowerCase())) return 'Roads';
+  return 'Other';
+}
+function departmentStats(items, range = {}) {
+  const { from = '', to = '' } = range;
+  if (from && to && from > to) throw new Error('From date must precede To date.');
+  const selected = items.filter(r => (!from || r.submitted >= from) && (!to || r.submitted <= to));
+  return DEPARTMENT_GROUPS.map(name => {
+    const members = selected.filter(r => departmentGroup(r) === name);
+    const resolved = members.filter(r => r.status === 'Resolved').length;
+    const overdue = members.filter(r => state(r) === 'overdue').length;
+    return { name, total: members.length, resolved, overdue,
+      pending: members.length - resolved,
+      rate: members.length ? Math.round(resolved / members.length * 100) : 0 };
+  });
+}
+function departmentMembers(items, group, range = {}) {
+  return items.filter(r => departmentGroup(r) === group &&
+    (!range.from || r.submitted >= range.from) && (!range.to || r.submitted <= range.to));
+}
+function departmentStatsView() {
+  const stats = departmentStats(records, departmentRange);
+  return '<section class="panel"><h2>Reporting period</h2><div class="formgrid">' +
+    '<div><label class="field" for="deptfrom">From submission date</label><input id="deptfrom" type="date" value="' +
+    esc(departmentRange.from) + '"></div><div><label class="field" for="deptto">To submission date</label>' +
+    '<input id="deptto" type="date" value="' + esc(departmentRange.to) + '"></div></div>' +
+    '<div class="actions"><button onclick="applyDepartmentRange()">Apply dates</button>' +
+    '<button class="secondary" onclick="departmentPreset(30)">Last 30 days</button>' +
+    '<button class="secondary" onclick="departmentPreset(0)">All dates</button></div>' +
+    '<p id="deptmessage" role="status"></p></section>' +
+    '<section class="panel"><h2>Department comparison</h2><p class="footnote">Resolution rate is resolved divided by total. ' +
+    'Pending includes overdue complaints. Select a department to view its records.</p>' +
+    stats.map(row => '<div class="item"><div class="row"><button class="secondary" onclick="openDepartment(&quot;' +
+      row.name + '&quot;)">' + esc(row.name) + '</button><strong>' + (row.total ? row.rate + '%' : '—') +
+      '</strong></div><div class="bar" role="img" aria-label="' + esc(row.name) + ' resolution rate">' +
+      '<div style="width:' + row.rate + '%"></div></div><small>' + row.total + ' total · ' + row.pending +
+      ' pending · ' + row.resolved + ' resolved · ' + row.overdue + ' overdue</small></div>').join('') +
+    '<button class="secondary" onclick="loadDepartmentExamples()">Load fictional department examples</button>' +
+    '</section><section class="panel"><h2>Department classification</h2>' +
+    '<p class="footnote">Groups are inferred from recorded department and category. Review or override a group below.</p>' +
+    records.map(r => '<div class="item"><strong>' + esc(r.title) + '</strong><br><small>' + esc(r.department) +
+      '</small><label class="field" for="sector-' + esc(r.id) + '">Statistics group</label>' +
+      '<select id="sector-' + esc(r.id) + '" onchange="setDepartmentGroup(&quot;' + esc(r.id) + '&quot;,this.value)">' +
+      '<option value="">Automatic (' + esc(departmentGroup({ ...r, sector: '' })) + ')</option>' +
+      DEPARTMENT_GROUPS.map(name => '<option value="' + name + '"' + (r.sector === name ? ' selected' : '') +
+        '>' + name + '</option>').join('') + '</select></div>').join('') + '</section>';
+}
+function applyDepartmentRange() {
+  const range = { from: document.getElementById('deptfrom').value, to: document.getElementById('deptto').value };
+  try { departmentStats(records, range); departmentRange = range; render(); }
+  catch (error) { document.getElementById('deptmessage').textContent = error.message; }
+}
+function departmentPreset(daysBack) {
+  departmentRange = { from: daysBack ? dateAt(1 - daysBack) : '', to: daysBack ? dateAt() : '' };
+  render();
+}
+function openDepartment(name) {
+  departmentDrill = name;
+  go('department-records');
+}
+function departmentRecordsView() {
+  const members = departmentMembers(records, departmentDrill, departmentRange);
+  return head(esc(departmentDrill) + ' complaints', members.length + ' matching records.',
+    btn('Back to statistics', "go('departments')")) + '<section class="panel">' + list(members) + '</section>';
+}
+async function setDepartmentGroup(id, group) {
+  const record = records.find(r => r.id === id);
+  if (!record || (group && !DEPARTMENT_GROUPS.includes(group))) return;
+  record.sector = group;
+  event(record, 'Statistics group updated', group || 'Automatic');
+  await commit();
+  toast('Statistics group saved');
+}
+async function loadDepartmentExamples() {
+  const examples = [
+    ['Fictional school repairs', 'Education Department', 'Education', 'Pending'],
+    ['Fictional power supply restored', 'Electricity Board', 'Electricity', 'Resolved'],
+    ['Fictional water supply delay', 'Water Board', 'Water', 'Pending'],
+    ['Fictional road pothole', 'Roads Department', 'Roads', 'Resolved']
+  ];
+  let added = 0;
+  examples.forEach(([title, department, category, status], index) => {
+    const ref = 'DEPT-DEMO-' + (index + 1);
+    if (records.some(r => r.ref === ref && r.department === department)) return;
+    const record = { id: uid(), title, department, category, status, ref,
+      submitted: dateAt(-10), deadline: dateAt(-3), events: [], files: [],
+      portal: 'https://pgportal.gov.in/', description: 'Fictional department statistics example.' };
+    event(record, 'Submission recorded', ref);
+    if (status === 'Resolved') {
+      record.resolvedDate = dateAt(-5);
+      record.events.push({ date: record.resolvedDate, name: 'Resolved', detail: 'Fictional example' });
+    }
+    records.unshift(record);
+    added++;
+  });
+  await commit();
+  toast(added + ' fictional department records added.');
+}
+
 let analyticsRange = { from: '', to: '' };
 
 function calendarDistance(start, end) {
@@ -1139,6 +1258,7 @@ function decodeBackup(data) {
       id: uid(),
       title, ref, department, submitted, deadline, files, events,
       location: parseLocation(record.location || {}),
+      sector: DEPARTMENT_GROUPS.includes(record.sector) ? record.sector : '',
       description: backupText(record.description),
       category: backupText(record.category, 80),
       portal: PORTAL_URLS.includes(record.portal) ? record.portal : PORTAL_URLS[0],

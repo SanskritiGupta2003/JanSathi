@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -395,4 +395,29 @@ test('dashboard respects inclusive date filters and empty periods', () => {
   assert.equal(app.dashboardData(records, { from: '2026-01-01', to: '2026-01-01' }).counts.total, 1);
   assert.equal(app.dashboardData(records, { from: '2026-02-01' }).rate, 0);
   assert.throws(() => app.dashboardData(records, { from: '2026-02-01', to: '2026-01-01' }));
+});
+
+test('department grouping recognizes sectors and supports explicit overrides', () => {
+  assert.equal(app.departmentGroup({ department: 'District Education Office' }), 'Education');
+  assert.equal(app.departmentGroup({ department: 'Municipal Electricity' }), 'Electricity');
+  assert.equal(app.departmentGroup({ department: 'Water Board' }), 'Water');
+  assert.equal(app.departmentGroup({ department: 'Public Works', title: 'Road pothole' }), 'Roads');
+  assert.equal(app.departmentGroup({ department: 'Public Works', title: 'Building repair' }), 'Other');
+  assert.equal(app.departmentGroup({ department: 'Water Board', sector: 'Roads' }), 'Roads');
+  assert.equal(app.departmentGroup({ department: 'शिक्षा विभाग' }), 'Education');
+});
+test('department statistics include zero groups and calculate resolution rates', () => {
+  const records = [
+    { department: 'Water Board', submitted: '2026-01-01', status: 'Resolved' },
+    { department: 'Water Board', submitted: '2026-01-02', status: 'Pending', deadline: app.dateAt(-1) },
+    { department: 'Roads', submitted: '2026-02-01', status: 'Pending', deadline: app.dateAt(5) }
+  ];
+  const stats = app.departmentStats(records, { from: '2026-01-01', to: '2026-01-31' });
+  const water = stats.find(row => row.name === 'Water');
+  assert.equal(water.total, 2);
+  assert.equal(water.rate, 50);
+  assert.equal(water.overdue, 1);
+  assert.equal(stats.find(row => row.name === 'Education').total, 0);
+  assert.equal(app.departmentMembers(records, 'Water', { to: '2026-01-01' }).length, 1);
+  assert.throws(() => app.departmentStats(records, { from: '2026-02-01', to: '2026-01-01' }));
 });
