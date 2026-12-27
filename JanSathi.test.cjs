@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -428,4 +428,33 @@ test('appearance respects explicit choices and system preference', () => {
   assert.equal(app.resolveAppearance('contrast', false), 'contrast');
   assert.equal(app.resolveAppearance('light', true), 'light');
   assert.equal(app.resolveAppearance('invalid', true), 'dark');
+});
+
+test('CSV parser handles quoted commas, line breaks, BOM and escaped quotes', () => {
+  const rows = app.parseCSV('\uFEFFtitle,description\r\n"Water, supply","Line 1\nLine ""2"""\r\n');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1][0], 'Water, supply');
+  assert.equal(rows[1][1], 'Line 1\nLine "2"');
+  assert.throws(() => app.parseCSV('a,b\n"unfinished'));
+  assert.throws(() => app.parseCSV('a,b\n"closed"x,2'));
+});
+test('CSV preview identifies duplicates and invalid dates without changing existing data', () => {
+  const existing = [{ ref: 'R1', department: 'Water' }];
+  const csv = 'title,reference,department,submitted,deadline\n' +
+    'Existing,R1,Water,2026-01-01,2026-01-03\n' +
+    'New,R2,Water,2026-01-01,2026-01-03\n' +
+    'Duplicate,r2,water,2026-01-01,2026-01-03\n' +
+    'Invalid,R3,Water,2026-02-30,2026-03-04';
+  const rows = app.prepareCSVImport(csv, existing, '2026-12-27');
+  assert.equal(rows[0].state, 'duplicate');
+  assert.equal(rows[1].state, 'ready');
+  assert.equal(rows[2].state, 'duplicate');
+  assert.equal(rows[3].state, 'invalid');
+  assert.equal(existing.length, 1);
+});
+test('CSV preview rejects missing headers and backwards deadlines', () => {
+  assert.throws(() => app.prepareCSVImport('title,reference\nTest,R1', []));
+  const rows = app.prepareCSVImport('title,reference,department,submitted,deadline\n' +
+    'Test,R1,Water,2026-02-01,2026-01-01', [], '2026-12-27');
+  assert.equal(rows[0].state, 'invalid');
 });

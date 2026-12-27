@@ -252,10 +252,11 @@ function openMetric(i){go('records');document.getElementById('statusfilter').val
 function resetFilters(){document.getElementById('search').value='';document.getElementById('statusfilter').value='all';document.getElementById('sortrecords').value='recent';filterRecords()}
 function alerts(){return records.filter(r=>(['overdue','due'].includes(state(r))||(r.status!=='Resolved'&&r.next&&days(r.next)<=3))).sort((a,b)=>days(a.deadline)-days(b.deadline))}
 function alertList(){return alerts().map(r=>'<div class="notice '+(state(r)==='overdue'?'red':'')+'"><strong>'+esc(r.title)+'</strong><br>'+ (r.next&&days(r.next)<=3&&days(r.deadline)>3?(days(r.next)<=0?'Follow-up date reached':'Follow-up in '+days(r.next)+' day(s)'):days(r.deadline)<0?Math.abs(days(r.deadline))+' day(s) overdue':days(r.deadline)===0?'Due today':'Due in '+days(r.deadline)+' day(s)')+'<br><button class="link" style="background:none;color:inherit;padding:4px 0" onclick="go(\'detail\',\''+r.id+'\')">View record →</button></div>').join('')||'<p class="muted">No upcoming or overdue deadlines.</p>'}
-function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='department-records'&&b.dataset.page==='departments')||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
+function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='department-records'&&b.dataset.page==='departments')||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add','csv-import'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
 if(page==='dashboard')app.innerHTML=dashboardView();
 if(page==='dashboard-drilldown')app.innerHTML=dashboardDrillView();
-if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",''))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
+if(page==='csv-import')app.innerHTML=csvImportView();
+if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",'')+btn('Import CSV',"go('csv-import')"))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
 if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Education</option><option>Electricity</option><option>Roads</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea>'+locationFields()+'<div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
 if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel();
 if(page==='portals')app.innerHTML=head('Official channels','Open the official site and submit or check status there.')+['CPGRAMS|https://pgportal.gov.in/|Central public grievances','MP CM Helpline|https://cmhelpline.mp.gov.in/|Madhya Pradesh grievance channel'].map(s=>{let [n,u,d]=s.split('|');return '<section class="panel row"><div><h2>'+n+'</h2><p class="muted">'+d+'</p></div><a target="_blank" rel="noopener noreferrer" href="'+u+'">Open official site ↗</a></section>'}).join('')+'<p class="footnote">Availability and escalation rules depend on the channel. JanSathi does not access government accounts.</p>';
@@ -266,7 +267,7 @@ if(page==='reports')app.innerHTML=head('Advanced reporting','Prepare complaint s
 if(page==='mapping')app.innerHTML=head('Complaint map','Explore locally recorded complaint locations.')+mappingView();
 if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r));
 if(page==='analytics')app.innerHTML=head('Grievance analytics','Explore trends in your locally recorded grievances.')+analyticsView();
-bind();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
+bind();if(page==='csv-import')bindCSVImport();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
 const hi={'Dashboard':'डैशबोर्ड','My grievances':'मेरी शिकायतें','Reminder center':'अनुस्मारक केंद्र','Official channels':'आधिकारिक पोर्टल','Citizen workspace':'नागरिक कार्यक्षेत्र','Local demo':'स्थानीय डेमो','Grievance dashboard':'शिकायत डैशबोर्ड','Your personal follow-through overview.':'अपनी शिकायतों की प्रगति देखें।','+ Add grievance':'+ शिकायत जोड़ें','Keep every follow-up on track':'हर अनुवर्ती कार्रवाई पर नज़र रखें','Record references, monitor deadlines and preserve resolution proof.':'संदर्भ संख्या, समय सीमा और समाधान का प्रमाण सहेजें।','View reminders':'अनुस्मारक देखें','Total records':'कुल रिकॉर्ड','Open records':'लंबित रिकॉर्ड','Overdue':'समय सीमा पार','Resolved':'समाधान हुआ','Recent grievances':'हाल की शिकायतें','View all':'सभी देखें','Attention needed':'ध्यान आवश्यक','Record a grievance':'शिकायत दर्ज करें','Complaint title':'शिकायत का शीर्षक','Reference number':'संदर्भ संख्या','Department':'विभाग','Submission date':'जमा करने की तारीख','Expected response date':'अपेक्षित उत्तर की तारीख','Official portal':'आधिकारिक पोर्टल','Category':'श्रेणी','Description':'विवरण','Save record':'रिकॉर्ड सहेजें','Cancel':'रद्द करें','Record overview':'रिकॉर्ड का विवरण','Draft follow-up':'अनुवर्ती संदेश बनाएँ','Export history':'इतिहास डाउनलोड करें','Update deadline':'समय सीमा बदलें','Next follow-up date':'अगली अनुवर्ती तारीख','Save date':'तारीख सहेजें','Timeline':'समयरेखा','Evidence vault':'प्रमाण संग्रह','Attach':'संलग्न करें','Evidence-based closure':'प्रमाण के साथ बंद करें','Close grievance':'शिकायत बंद करें','Resolution date':'समाधान की तारीख','Run reminder check':'अनुस्मारक जाँचें','Upcoming and overdue':'आगामी और समय सीमा पार','Reminder activity':'अनुस्मारक गतिविधि','Due soon':'जल्द देय','On track':'समय पर','Record activity':'गतिविधि दर्ज करें','Save activity':'गतिविधि सहेजें','Record completeness':'रिकॉर्ड की पूर्णता','Closed':'बंद'};
 Object.assign(hi,{'Clear filters':'फ़िल्टर हटाएँ','Draft language':'मसौदे की भाषा','Editable follow-up draft':'संपादन योग्य अनुवर्ती मसौदा','Copy draft':'मसौदा कॉपी करें','Export workspace':'कार्यस्थान डाउनलोड करें','Sort grievances':'शिकायतें क्रमबद्ध करें','Newest first':'नवीनतम पहले','Earliest deadline':'सबसे निकट समय सीमा','Title A–Z':'शीर्षक A–Z','Edit record details':'रिकॉर्ड का विवरण बदलें','Save details':'विवरण सहेजें','Print record':'रिकॉर्ड प्रिंट करें','Activity date':'गतिविधि की तारीख','Search title, reference or department':'शीर्षक, संदर्भ या विभाग खोजें','Deadline status':'समय सीमा की स्थिति','All statuses':'सभी स्थितियाँ','Export history':'इतिहास डाउनलोड करें'});
 Object.assign(hi,{'Analytics':'विश्लेषण','Reporting period':'रिपोर्ट अवधि','Status breakdown':'स्थिति का विवरण','Categories':'श्रेणियाँ','Monthly submissions':'मासिक शिकायतें','Download report':'रिपोर्ट डाउनलोड करें'});
@@ -276,6 +277,7 @@ Object.assign(hi,{'Reports':'रिपोर्ट','Report settings':'रिप
 Object.assign(hi,{'Total complaints':'कुल शिकायतें','Pending complaints':'लंबित शिकायतें','Resolved complaints':'समाधान हुई शिकायतें','Overdue complaints':'समय सीमा पार शिकायतें','Resolution percentage':'समाधान प्रतिशत','Complaint status':'शिकायत की स्थिति','Dashboard period':'डैशबोर्ड अवधि'});
 Object.assign(hi,{'Departments':'विभाग','Department statistics':'विभाग के आँकड़े','Department comparison':'विभागों की तुलना','Department classification':'विभाग वर्गीकरण','Statistics group':'आँकड़ा समूह'});
 Object.assign(hi,{'Appearance':'रूप रंग','System':'सिस्टम','Light':'हल्का','Dark':'गहरा','High contrast':'उच्च कंट्रास्ट','Skip to main content':'मुख्य सामग्री पर जाएँ','Menu':'मेनू'});
+Object.assign(hi,{'Import CSV':'CSV आयात करें','Import complaints from CSV':'CSV से शिकायतें आयात करें','Download CSV template':'CSV टेम्पलेट डाउनलोड करें','Import valid records':'मान्य रिकॉर्ड आयात करें'});
 function toggleLanguage(){language=language==='en'?'hi':'en';render()}
 function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',departments:'Departments',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});translateAppearanceLabels();if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
 function labelControls(){let n=0;document.querySelectorAll('label.field').forEach(l=>{if(l.htmlFor)return;let el=l.nextElementSibling;if(el&&['INPUT','SELECT','TEXTAREA'].includes(el.tagName)){if(!el.id)el.id='field-'+(++n);l.htmlFor=el.id}});document.querySelectorAll('.nav').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
@@ -1071,6 +1073,154 @@ function translateAppearanceLabels() {
   const targets = [document.querySelector('.skip-link'), document.getElementById('menutoggle'),
     document.querySelector('label[for="appearance"]'), ...document.querySelectorAll('#appearance option')];
   targets.forEach((target, index) => { if (target) target.textContent = labels[index]; });
+}
+
+const CSV_IMPORT_COLUMNS = ['title', 'reference', 'department', 'submitted', 'deadline',
+  'category', 'area', 'latitude', 'longitude', 'description'];
+function parseCSV(text) {
+  const input = String(text).replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [], field = '', quoted = false, closed = false;
+  function finishField() { row.push(field); field = ''; closed = false; }
+  function finishRow() { finishField(); if (row.some(value => value.trim())) rows.push(row); row = []; }
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (quoted) {
+      if (c === '"' && input[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') { quoted = false; closed = true; }
+      else field += c;
+    } else if (c === ',') finishField();
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && input[i + 1] === '\n') i++;
+      finishRow();
+    } else if (c === '"') {
+      if (field || closed) throw new Error('Unexpected quote in CSV.');
+      quoted = true;
+    } else {
+      if (closed) throw new Error('Unexpected text after a quoted CSV field.');
+      field += c;
+    }
+    if (rows.length > 1001) throw new Error('Import at most 1,000 records at a time.');
+  }
+  if (quoted) throw new Error('A quoted CSV field was not closed.');
+  if (field || row.length || closed) finishRow();
+  if (rows.length > 1001) throw new Error('Import at most 1,000 records at a time.');
+  return rows;
+}
+function importDate(value, label) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(label + ' must use YYYY-MM-DD.');
+  const date = new Date(value + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value)
+    throw new Error(label + ' is not a valid date.');
+  return value;
+}
+function prepareCSVImport(text, existing, today = dateAt()) {
+  const rows = parseCSV(text);
+  if (!rows.length) throw new Error('CSV is empty.');
+  const headers = rows[0].map(v => v.trim().toLowerCase());
+  const required = CSV_IMPORT_COLUMNS.slice(0, 5);
+  if (new Set(headers).size !== headers.length) throw new Error('CSV contains duplicate column names.');
+  if (required.some(key => !headers.includes(key)))
+    throw new Error('Required columns: ' + required.join(', ') + '.');
+  const identity = (ref, department) => JSON.stringify([ref.trim().toLowerCase(), department.trim().toLowerCase()]);
+  const known = new Set(existing.map(r => identity(r.ref, r.department)));
+  const results = [];
+  rows.slice(1).forEach((row, index) => {
+    const line = index + 2;
+    try {
+      if (row.length !== headers.length) throw new Error('Column count does not match the header.');
+      const data = Object.fromEntries(headers.map((key, i) => [key, row[i].trim()]));
+      const title = data.title, ref = data.reference, department = data.department;
+      if (!title || title.length > 120 || !ref || ref.length > 80 || !department || department.length > 100)
+        throw new Error('Title, reference and department are required and must fit their limits.');
+      const submitted = importDate(data.submitted, 'Submission date');
+      const deadline = importDate(data.deadline, 'Deadline');
+      if (submitted > today || deadline < submitted) throw new Error('Check submission and deadline order.');
+      if (data.status && data.status.toLowerCase() !== 'pending')
+        throw new Error('Import pending complaints only. Close them with evidence in JanSathi.');
+      const location = parseLocation({ area: data.area, lat: data.latitude, lon: data.longitude });
+      const key = identity(ref, department);
+      if (known.has(key)) { results.push({ line, state: 'duplicate', message: 'Reference already exists for this department.' }); return; }
+      known.add(key);
+      results.push({ line, state: 'ready', record: { title, ref, department, submitted, deadline,
+        category: (data.category || 'Other').slice(0, 80), description: (data.description || '').slice(0, 2000), location } });
+    } catch (error) { results.push({ line, state: 'invalid', message: error.message }); }
+  });
+  return results;
+}
+function csvImportView() {
+  return head('Import complaints from CSV', 'Review local records before adding them to your workspace.',
+    btn('Back to grievances', "go('records')")) +
+    '<section class="panel"><h2>Choose a CSV file</h2><p>Use the template for column names. ' +
+    'Only pending complaints are imported. Files remain in your browser.</p>' +
+    '<button class="secondary" onclick="downloadImportTemplate()">Download CSV template</button>' +
+    '<label class="field" for="importcsv">CSV file (up to 1 MB, 1,000 records)</label>' +
+    '<input id="importcsv" type="file" accept=".csv,text/csv">' +
+    '<label class="field" for="importportal">Official channel for imported records</label>' +
+    '<select id="importportal"><option value="">Choose a channel</option>' +
+    '<option value="https://pgportal.gov.in/">CPGRAMS</option>' +
+    '<option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select>' +
+    '<p id="importstatus" role="status"></p><div id="importpreview"></div>' +
+    '<button id="importconfirm" disabled>Import valid records</button></section>';
+}
+function downloadImportTemplate() {
+  const content = CSV_IMPORT_COLUMNS.join(',') + '\r\n' +
+    ['Fictional street light issue', 'DEMO-CSV-1', 'Electricity Board', dateAt(-3), dateAt(4),
+      'Electricity', 'Demo locality', '', '', 'Fictional example'].map(reportCSVCell).join(',');
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'JanSathi-import-template.csv'; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function bindCSVImport() {
+  const input = document.getElementById('importcsv');
+  if (!input) return;
+  const status = document.getElementById('importstatus');
+  const preview = document.getElementById('importpreview');
+  const confirm = document.getElementById('importconfirm');
+  const portal = document.getElementById('importportal');
+  let text = '', revision = 0;
+  const refreshConfirm = () => { confirm.disabled = !text || !portal.value ||
+    !prepareCSVImport(text, records).some(row => row.state === 'ready'); };
+  portal.onchange = refreshConfirm;
+  input.onchange = async () => {
+    const current = ++revision;
+    text = ''; confirm.disabled = true; preview.innerHTML = ''; status.textContent = '';
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 1024 * 1024) throw new Error('CSV exceeds the 1 MB limit.');
+      const content = await file.text();
+      if (current !== revision) return;
+      const rows = prepareCSVImport(content, records);
+      text = content;
+      const ready = rows.filter(row => row.state === 'ready').length;
+      status.textContent = ready + ' ready · ' + rows.filter(r => r.state === 'duplicate').length +
+        ' duplicates · ' + rows.filter(r => r.state === 'invalid').length + ' invalid';
+      preview.innerHTML = rows.map(row => '<div class="item"><strong>Row ' + row.line + ' · ' +
+        esc(row.state) + '</strong> — ' + esc(row.record ? row.record.title : row.message) + '</div>').join('');
+      refreshConfirm();
+    } catch (error) { if (current === revision) status.textContent = error.message; }
+  };
+  confirm.onclick = async () => {
+    if (!text || !portal.value) return;
+    confirm.disabled = true; input.disabled = true; portal.disabled = true;
+    try {
+      const rows = prepareCSVImport(text, records).filter(row => row.state === 'ready');
+      const incoming = rows.map(({ record }) => ({ ...record, id: uid(), status: 'Pending',
+        portal: portal.value, files: [],
+        events: [{ date: dateAt(), name: 'CSV import recorded', detail: record.ref }] }));
+      if (!incoming.length) { status.textContent = 'No new records remain to import.'; input.disabled = false; portal.disabled = false; return; }
+      const next = [...incoming, ...records];
+      await saveWorkspaceSnapshot(next, reminderLog);
+      records = next;
+      go('records');
+      toast(incoming.length + ' complaints imported.');
+    } catch (error) {
+      status.textContent = 'Import could not be saved. Existing records are unchanged.';
+      confirm.disabled = false; input.disabled = false; portal.disabled = false;
+    }
+  };
 }
 
 let analyticsRange = { from: '', to: '' };
