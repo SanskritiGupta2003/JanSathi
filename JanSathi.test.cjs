@@ -26,7 +26,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({normalizeSavedView, addSavedView, planBulkFollowup, applyBulkFollowup, calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({relatedRecords, linkComplaints, unlinkComplaints, normalizeSavedView, addSavedView, planBulkFollowup, applyBulkFollowup, calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -515,4 +515,30 @@ test('saved views enforce the view count limit without mutating the input', () =
   const views = Array.from({ length: 12 }, (_, i) => ({ name: 'View ' + i }));
   assert.throws(() => app.addSavedView(views, { name: 'Extra', status: 'all', sort: 'recent' }));
   assert.equal(views.length, 12);
+});
+
+test('related complaints link symmetrically with independent timelines', () => {
+  const records = [{ id: 'a', ref: 'A', events: [] }, { id: 'b', ref: 'B', events: [] }];
+  const linked = app.linkComplaints(records, 'a', 'b', 'Same outage', '2026-12-27');
+  assert.equal(app.relatedRecords(linked, 'a')[0].id, 'b');
+  assert.equal(app.relatedRecords(linked, 'b')[0].id, 'a');
+  assert.equal(linked[0].events[0].name, 'Related complaint linked');
+  assert.equal(records[0].events.length, 0);
+  assert.throws(() => app.linkComplaints(linked, 'a', 'b', 'Again'));
+  const unlinked = app.unlinkComplaints(linked, 'a', 'b', '2026-12-27');
+  assert.equal(app.relatedRecords(unlinked, 'a').length, 0);
+  assert.equal(unlinked[1].events.length, 2);
+});
+test('backup restore remaps related IDs and merge connects to existing duplicates', async () => {
+  const records = ['a', 'b'].map(id => ({
+    id, title: id, ref: id, department: 'Water', submitted: app.dateAt(-2),
+    deadline: app.dateAt(2), status: 'Pending', events: [], files: [],
+    relatedIds: [id === 'a' ? 'b' : 'a']
+  }));
+  const decoded = app.decodeBackup(await app.encodeBackup(records, []));
+  assert.equal(decoded.records[0].relatedIds[0], decoded.records[1].id);
+  const existing = [{ ...records[1], id: 'existing-b', relatedIds: [] }];
+  const merged = app.mergeBackup(existing, decoded.records);
+  assert.equal(merged.added, 1);
+  assert.equal(app.relatedRecords(merged.records, merged.records[0].id)[0].id, 'existing-b');
 });

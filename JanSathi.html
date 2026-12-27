@@ -266,10 +266,10 @@ if(page==='departments')app.innerHTML=head('Department statistics','Compare comp
 if(page==='department-records')app.innerHTML=departmentRecordsView();
 if(page==='reports')app.innerHTML=head('Advanced reporting','Prepare complaint summaries and evidence indexes.')+reportView();
 if(page==='mapping')app.innerHTML=head('Complaint map','Explore locally recorded complaint locations.')+mappingView();
-if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r));
+if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r)+relatedPanel(r));
 if(page==='analytics')app.innerHTML=head('Grievance analytics','Explore trends in your locally recorded grievances.')+analyticsView();
 if(page==='records')app.insertAdjacentHTML('beforeend',savedViewsPanel());
-bind();if(page==='bulk-followup')bindBulkFollowup();if(page==='csv-import')bindCSVImport();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
+bind();if(page==='bulk-followup')bindBulkFollowup();if(page==='csv-import')bindCSVImport();if(page==='detail'&&r){bindLocationEditor(r);bindRelatedPanel(r);}translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
 const hi={'Dashboard':'डैशबोर्ड','My grievances':'मेरी शिकायतें','Reminder center':'अनुस्मारक केंद्र','Official channels':'आधिकारिक पोर्टल','Citizen workspace':'नागरिक कार्यक्षेत्र','Local demo':'स्थानीय डेमो','Grievance dashboard':'शिकायत डैशबोर्ड','Your personal follow-through overview.':'अपनी शिकायतों की प्रगति देखें।','+ Add grievance':'+ शिकायत जोड़ें','Keep every follow-up on track':'हर अनुवर्ती कार्रवाई पर नज़र रखें','Record references, monitor deadlines and preserve resolution proof.':'संदर्भ संख्या, समय सीमा और समाधान का प्रमाण सहेजें।','View reminders':'अनुस्मारक देखें','Total records':'कुल रिकॉर्ड','Open records':'लंबित रिकॉर्ड','Overdue':'समय सीमा पार','Resolved':'समाधान हुआ','Recent grievances':'हाल की शिकायतें','View all':'सभी देखें','Attention needed':'ध्यान आवश्यक','Record a grievance':'शिकायत दर्ज करें','Complaint title':'शिकायत का शीर्षक','Reference number':'संदर्भ संख्या','Department':'विभाग','Submission date':'जमा करने की तारीख','Expected response date':'अपेक्षित उत्तर की तारीख','Official portal':'आधिकारिक पोर्टल','Category':'श्रेणी','Description':'विवरण','Save record':'रिकॉर्ड सहेजें','Cancel':'रद्द करें','Record overview':'रिकॉर्ड का विवरण','Draft follow-up':'अनुवर्ती संदेश बनाएँ','Export history':'इतिहास डाउनलोड करें','Update deadline':'समय सीमा बदलें','Next follow-up date':'अगली अनुवर्ती तारीख','Save date':'तारीख सहेजें','Timeline':'समयरेखा','Evidence vault':'प्रमाण संग्रह','Attach':'संलग्न करें','Evidence-based closure':'प्रमाण के साथ बंद करें','Close grievance':'शिकायत बंद करें','Resolution date':'समाधान की तारीख','Run reminder check':'अनुस्मारक जाँचें','Upcoming and overdue':'आगामी और समय सीमा पार','Reminder activity':'अनुस्मारक गतिविधि','Due soon':'जल्द देय','On track':'समय पर','Record activity':'गतिविधि दर्ज करें','Save activity':'गतिविधि सहेजें','Record completeness':'रिकॉर्ड की पूर्णता','Closed':'बंद'};
 Object.assign(hi,{'Clear filters':'फ़िल्टर हटाएँ','Draft language':'मसौदे की भाषा','Editable follow-up draft':'संपादन योग्य अनुवर्ती मसौदा','Copy draft':'मसौदा कॉपी करें','Export workspace':'कार्यस्थान डाउनलोड करें','Sort grievances':'शिकायतें क्रमबद्ध करें','Newest first':'नवीनतम पहले','Earliest deadline':'सबसे निकट समय सीमा','Title A–Z':'शीर्षक A–Z','Edit record details':'रिकॉर्ड का विवरण बदलें','Save details':'विवरण सहेजें','Print record':'रिकॉर्ड प्रिंट करें','Activity date':'गतिविधि की तारीख','Search title, reference or department':'शीर्षक, संदर्भ या विभाग खोजें','Deadline status':'समय सीमा की स्थिति','All statuses':'सभी स्थितियाँ','Export history':'इतिहास डाउनलोड करें'});
 Object.assign(hi,{'Analytics':'विश्लेषण','Reporting period':'रिपोर्ट अवधि','Status breakdown':'स्थिति का विवरण','Categories':'श्रेणियाँ','Monthly submissions':'मासिक शिकायतें','Download report':'रिपोर्ट डाउनलोड करें'});
@@ -280,6 +280,7 @@ Object.assign(hi,{'Total complaints':'कुल शिकायतें','Pendi
 Object.assign(hi,{'Departments':'विभाग','Department statistics':'विभाग के आँकड़े','Department comparison':'विभागों की तुलना','Department classification':'विभाग वर्गीकरण','Statistics group':'आँकड़ा समूह'});
 Object.assign(hi,{'Appearance':'रूप रंग','System':'सिस्टम','Light':'हल्का','Dark':'गहरा','High contrast':'उच्च कंट्रास्ट','Skip to main content':'मुख्य सामग्री पर जाएँ','Menu':'मेनू'});
 Object.assign(hi,{'Import CSV':'CSV आयात करें','Import complaints from CSV':'CSV से शिकायतें आयात करें','Download CSV template':'CSV टेम्पलेट डाउनलोड करें','Import valid records':'मान्य रिकॉर्ड आयात करें'});
+Object.assign(hi,{'Related complaints':'संबंधित शिकायतें','Link complaints':'शिकायतें जोड़ें','Unlink':'संबंध हटाएँ','Reason for link':'जोड़ने का कारण'});
 function toggleLanguage(){language=language==='en'?'hi':'en';render()}
 function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',departments:'Departments',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});translateAppearanceLabels();if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
 function labelControls(){let n=0;document.querySelectorAll('label.field').forEach(l=>{if(l.htmlFor)return;let el=l.nextElementSibling;if(el&&['INPUT','SELECT','TEXTAREA'].includes(el.tagName)){if(!el.id)el.id='field-'+(++n);l.htmlFor=el.id}});document.querySelectorAll('.nav').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
@@ -1465,6 +1466,77 @@ async function initializeSavedViews() {
   refreshSavedViewOptions();
 }
 
+function relatedRecords(items, id) {
+  const record = items.find(r => r.id === id);
+  if (!record) return [];
+  const outgoing = new Set(record.relatedIds || []);
+  return items.filter(r => r.id !== id &&
+    (outgoing.has(r.id) || (r.relatedIds || []).includes(id)));
+}
+function linkComplaints(items, first, second, note, today = dateAt()) {
+  const a = items.find(r => r.id === first), b = items.find(r => r.id === second);
+  if (!a || !b || first === second) throw new Error('Choose two different complaints.');
+  if (relatedRecords(items, first).some(r => r.id === second)) throw new Error('These complaints are already linked.');
+  const detail = String(note || '').trim().slice(0, 300);
+  if (!detail) throw new Error('Describe why the complaints are related.');
+  return items.map(record => {
+    if (record.id !== first && record.id !== second) return record;
+    const other = record.id === first ? b : a;
+    return { ...record, relatedIds: [...new Set([...(record.relatedIds || []), other.id])],
+      events: [...record.events, { date: today, name: 'Related complaint linked', detail: other.ref + ' · ' + detail }] };
+  });
+}
+function unlinkComplaints(items, first, second, today = dateAt()) {
+  if (!relatedRecords(items, first).some(r => r.id === second)) return items;
+  return items.map(record => {
+    if (record.id !== first && record.id !== second) return record;
+    const other = items.find(r => r.id === (record.id === first ? second : first));
+    return { ...record, relatedIds: (record.relatedIds || []).filter(id => id !== other.id),
+      events: [...record.events, { date: today, name: 'Related complaint unlinked', detail: other.ref }] };
+  });
+}
+function relatedPanel(record) {
+  const links = relatedRecords(records, record.id);
+  const candidates = records.filter(r => r.id !== record.id && !links.some(link => link.id === r.id));
+  return '<section class="panel"><h2>Related complaints</h2>' +
+    '<p class="footnote">Link records for review. Each complaint retains its own status and evidence.</p>' +
+    (links.map(r => '<div class="item row"><button class="secondary" onclick="go(&quot;detail&quot;,&quot;' +
+      esc(r.id) + '&quot;)">' + esc(r.ref + ' · ' + r.title) + '</button>' +
+      '<button class="secondary" onclick="removeComplaintLink(&quot;' + esc(record.id) + '&quot;,&quot;' +
+      esc(r.id) + '&quot;)">Unlink</button></div>').join('') || '<p class="empty">No linked complaints.</p>') +
+    (candidates.length ? '<form id="relatedform"><label class="field" for="relatedid">Complaint to link</label>' +
+      '<select id="relatedid" required><option value="">Choose a complaint</option>' + candidates.map(r =>
+        '<option value="' + esc(r.id) + '">' + esc(r.ref + ' · ' + r.title) + '</option>').join('') +
+      '</select><label class="field" for="relatednote">Reason for link</label>' +
+      '<input id="relatednote" required maxlength="300" placeholder="e.g. Same water outage">' +
+      '<div class="actions"><button>Link complaints</button></div></form>' : '') +
+    '<p id="relatedstatus" role="status"></p></section>';
+}
+async function saveRelatedRecords(next) {
+  await saveWorkspaceSnapshot(next, reminderLog);
+  records = next;
+  render();
+}
+function bindRelatedPanel(record) {
+  const form = document.getElementById('relatedform');
+  if (!form) return;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const status = document.getElementById('relatedstatus');
+    try {
+      const next = linkComplaints(records, record.id, document.getElementById('relatedid').value,
+        document.getElementById('relatednote').value);
+      await saveRelatedRecords(next);
+      toast('Complaints linked.');
+    } catch (error) { status.textContent = error.message || 'Could not save link.'; }
+  };
+}
+async function removeComplaintLink(first, second) {
+  const status = document.getElementById('relatedstatus');
+  try { await saveRelatedRecords(unlinkComplaints(records, first, second)); toast('Complaints unlinked.'); }
+  catch (error) { if (status) status.textContent = 'Could not save changes.'; }
+}
+
 let analyticsRange = { from: '', to: '' };
 
 function calendarDistance(start, end) {
@@ -1773,7 +1845,10 @@ function decodeBackup(data) {
       !Array.isArray(data.records) || !Array.isArray(data.reminders)) {
     throw new Error('Choose a supported JanSathi backup file.');
   }
-  const decoded = data.records.map(record => {
+  const newIds = data.records.map(() => uid());
+  const oldToNew = new Map(data.records.flatMap((record, index) =>
+    record && typeof record.id === 'string' ? [[record.id, newIds[index]]] : []));
+  const decoded = data.records.map((record, index) => {
     if (!record || !Array.isArray(record.files) || !Array.isArray(record.events)) {
       throw new Error('A record is missing its evidence or timeline.');
     }
@@ -1803,7 +1878,9 @@ function decodeBackup(data) {
       detail: backupText(event.detail)
     }));
     return {
-      id: uid(),
+      id: newIds[index],
+      relatedIds: [...new Set((Array.isArray(record.relatedIds) ? record.relatedIds : [])
+        .map(id => oldToNew.get(id)).filter(id => id && id !== newIds[index]))].slice(0, 100),
       title, ref, department, submitted, deadline, files, events,
       location: parseLocation(record.location || {}),
       sector: DEPARTMENT_GROUPS.includes(record.sector) ? record.sector : '',
@@ -1839,7 +1916,11 @@ function mergeBackup(current, incoming) {
     seen.add(key);
     added.push(record);
   });
-  return { records: [...added, ...current], added: added.length, skipped };
+  const identities = new Map([...current, ...added].map(r => [identity(r), r.id]));
+  const idMap = new Map(incoming.map(r => [r.id, identities.get(identity(r))]));
+  const linked = added.map(r => ({ ...r, relatedIds: [...new Set((r.relatedIds || [])
+    .map(id => idMap.get(id)).filter(id => id && id !== r.id))] }));
+  return { records: [...linked, ...current], added: added.length, skipped };
 }
 
 function saveWorkspaceSnapshot(nextRecords, nextReminders) {
