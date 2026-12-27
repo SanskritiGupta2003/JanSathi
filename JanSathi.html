@@ -20,7 +20,7 @@ function event(r,name,detail=''){r.events.push({date:dateAt(),name,detail})}
 function seed(){return [['Street light not working','Municipal Electricity','GRV1024',-8,2,'Pending'],['Water supply interruption','Water Board','GRV1025',-15,-4,'Pending'],['Garbage collection restored','Sanitation','GRV1026',-12,-6,'Resolved'],['Road surface damage','Public Works','GRV1027',-4,9,'Pending']].map((a,i)=>{let r={id:uid(),title:a[0],department:a[1],ref:a[2],submitted:dateAt(a[3]),deadline:dateAt(a[4]),status:a[5],description:'Fictional civic service example for the hackathon demo.',events:[],files:[],portal:'https://pgportal.gov.in/'};event(r,'Submission recorded','Reference '+r.ref);if(i===2){r.files.push({name:'Mock resolution note.txt',type:'Resolution proof',blob:new Blob(['Fictional demo: collection restored.'],{type:'text/plain'})});event(r,'Resolved','Mock resolution evidence attached')}return r})}
 function save(){return new Promise((ok,no)=>{let t=db.transaction('workspace','readwrite');t.objectStore('workspace').put({records,reminderLog},'data');t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.hidden=false;clearTimeout(t.timer);t.timer=setTimeout(()=>t.hidden=true,3500)}
-async function commit(){try{await save();render()}catch(e){toast('Storage failed. Check browser storage permissions.')}}
+async function commit(){try{await save();render();queueBrowserNotifications().catch(()=>{})}catch(e){toast('Storage failed. Check browser storage permissions.')}}
 function go(p,id=null){page=p;selected=id;draft='';render()}
 function btn(text,action,cls='secondary'){return '<button class="'+cls+'" onclick="'+action+'">'+text+'</button>'}
 function head(title,sub,action=''){return '<div class="heading"><div><h1>'+title+'</h1><div class="muted">'+sub+'</div></div>'+action+'</div>'}
@@ -150,14 +150,15 @@ function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggl
 if(page==='dashboard'){let counts=[records.length,records.filter(x=>x.status!=='Resolved').length,records.filter(x=>state(x)==='overdue').length,records.filter(x=>state(x)==='resolved').length];app.innerHTML=head('Grievance dashboard','Your personal follow-through overview.',btn('+ Add grievance',"go('add')",'')+btn('Export workspace','exportWorkspace()')+btn('Backup with evidence','downloadBackup()')+btn('Restore backup','openRestore()'))+'<div class="hero"><div><h2>Keep every follow-up on track</h2><p>Record references, monitor deadlines and preserve resolution proof.</p></div>'+btn('View reminders',"go('reminders')",'')+'</div><div class="stats">'+['Total records','Open records','Overdue','Resolved'].map((x,i)=>'<button class="card metric" onclick="openMetric('+i+')"><label><i style="background:'+['#367a8c','#c18a29','#b84e36','#21835c'][i]+'"></i>'+x+'</label><b>'+counts[i]+'</b></button>').join('')+'</div>'+plannerPanel()+'<div class="grid"><section class="panel"><div class="row"><h2>Recent grievances</h2>'+btn('View all',"go('records')")+'</div>'+list(records.slice(0,5))+'</section><section class="panel"><h2>Attention needed</h2>'+alertList()+'</section></div>'}
 if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",''))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
 if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea><div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
-if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div><p class="footnote">Checks run when the app opens and while it is open. Background delivery is not enabled.</p>';
+if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel();
 if(page==='portals')app.innerHTML=head('Official channels','Open the official site and submit or check status there.')+['CPGRAMS|https://pgportal.gov.in/|Central public grievances','MP CM Helpline|https://cmhelpline.mp.gov.in/|Madhya Pradesh grievance channel'].map(s=>{let [n,u,d]=s.split('|');return '<section class="panel row"><div><h2>'+n+'</h2><p class="muted">'+d+'</p></div><a target="_blank" rel="noopener noreferrer" href="'+u+'">Open official site ↗</a></section>'}).join('')+'<p class="footnote">Availability and escalation rules depend on the channel. JanSathi does not access government accounts.</p>';
 if(page==='detail'&&r){let complete=[!!r.ref, r.files.length>0,!!r.deadline,r.events.some(e=>e.name==='Follow-up recorded')].filter(Boolean).length;app.innerHTML=head(esc(r.title),esc(r.ref)+' · '+esc(r.department),btn('← All records',"go('records')"))+'<div class="grid"><div><section class="panel" id="recordoverview"><div class="row"><h2>Record overview</h2>'+tag(r)+'</div><p>'+esc(r.description)+'</p><small>Submitted '+fmt(r.submitted)+' · Expected response '+fmt(r.deadline)+'</small><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(r.portal)+'">Open official channel ↗</a>'+btn('Draft follow-up','showDraft()')+btn('Export history','exportHistory()')+btn('Print record','window.print()')+'</div><form id="deadlineform"><label class="field">Expected response date</label><div class="row"><input type="date" name="deadline" required value="'+esc(r.deadline)+'"><button>Update deadline</button></div></form><details><summary>Edit record details</summary><form id="editrecord"><label class="field">Complaint title</label><input name="title" required maxlength="120" value="'+esc(r.title)+'"><label class="field">Department</label><input name="department" required maxlength="100" value="'+esc(r.department)+'"><label class="field">Description</label><textarea name="description">'+esc(r.description)+'</textarea><div class="actions"><button>Save details</button></div></form></details><div id="draft"></div><form id="followdate"><label class="field">Next follow-up date</label><div class="row"><input type="date" name="next" id="nextfollowdate" required value="'+esc(r.next||r.deadline)+'"><button>Save date</button></div><div class="actions" aria-label="Suggested follow-up intervals"><button type="button" class="secondary" onclick="suggestFollowup(1)">Tomorrow</button><button type="button" class="secondary" onclick="suggestFollowup(3)">In 3 days</button><button type="button" class="secondary" onclick="suggestFollowup(7)">In 7 days</button></div><div class="actions"><button type="button" class="secondary" onclick="clearFollowup()">Clear date</button></div></form></section><section class="panel"><h2>Timeline</h2><div class="formgrid"><div><label class="field" for="timelinefilter">Activity type</label><select id="timelinefilter" onchange="refreshTimeline()"><option value="all">All activity</option><option value="follow">Follow-ups</option><option value="response">Department responses</option><option value="other">Other activity</option></select></div><div><label class="field" for="timelineorder">Timeline order</label><select id="timelineorder" onchange="refreshTimeline()"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div></div><label class="field" for="timelinesearch">Search activity notes</label><input id="timelinesearch" oninput="refreshTimeline()" placeholder="Search activity"><div class="formgrid"><div><label class="field" for="timelinefrom">From date</label><input type="date" id="timelinefrom" onchange="refreshTimeline()"></div><div><label class="field" for="timelineto">To date</label><input type="date" id="timelineto" onchange="refreshTimeline()"></div></div><button type="button" class="secondary" onclick="resetTimelineFilters()">Clear timeline filters</button><p class="footnote" id="timelinecount" role="status">'+r.events.length+' of '+r.events.length+' activities</p><div id="timelineitems">'+timelineEntries(r.events)+'</div><form id="eventform"><label class="field">Record activity</label><select name="kind"><option>Follow-up recorded</option><option>Acknowledgement received</option><option>Department response</option></select><label class="field">Activity date</label><input type="date" name="activityDate" required min="'+esc(r.submitted)+'" max="'+dateAt()+'" value="'+dateAt()+'"><input name="note" required placeholder="What happened?"><div class="actions"><button>Save activity</button></div></form></section></div><div>'+checklistPanel(r)+'<section class="panel" id="evidencevault"><h2>Evidence vault</h2><label class="field" for="evidencesearch">Search filenames</label><input id="evidencesearch" oninput="refreshEvidence()" placeholder="File name"><label class="field" for="evidencefilter">Filter evidence type</label><select id="evidencefilter" onchange="refreshEvidence()"><option value="all">All evidence</option><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><p class="footnote" id="evidencecount" role="status">'+r.files.length+' attachments</p><div id="evidenceitems">'+evidenceList(r)+'</div><form id="fileform"><label class="field">Attach evidence (max 5 MB)</label><input type="file" name="file" accept="image/*,application/pdf,text/plain" required><label class="field">Evidence type</label><select name="type"><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><div class="actions"><button>Attach</button></div></form></section>'+(r.status!=='Resolved'?'<section class="panel"><h2>Evidence-based closure</h2><form id="closeform"><label class="field">Resolution date</label><input type="date" name="date" value="'+dateAt()+'" required><label class="field"><input type="checkbox" name="confirm" required style="width:auto"> I confirm the issue is resolved.</label><div class="actions"><button>Close grievance</button></div><p class="footnote">Attach evidence with type Resolution proof first.</p></form></section>':'<section class="panel"><h2>Closed</h2><p>History and evidence remain available.</p></section>')+'</div></div>'}
 if(page==='analytics')app.innerHTML=head('Grievance analytics','Explore trends in your locally recorded grievances.')+analyticsView();
-bind();translateUI();labelControls();}
+bind();translateUI();labelControls();refreshNotificationSettings();}
 const hi={'Dashboard':'डैशबोर्ड','My grievances':'मेरी शिकायतें','Reminder center':'अनुस्मारक केंद्र','Official channels':'आधिकारिक पोर्टल','Citizen workspace':'नागरिक कार्यक्षेत्र','Local demo':'स्थानीय डेमो','Grievance dashboard':'शिकायत डैशबोर्ड','Your personal follow-through overview.':'अपनी शिकायतों की प्रगति देखें।','+ Add grievance':'+ शिकायत जोड़ें','Keep every follow-up on track':'हर अनुवर्ती कार्रवाई पर नज़र रखें','Record references, monitor deadlines and preserve resolution proof.':'संदर्भ संख्या, समय सीमा और समाधान का प्रमाण सहेजें।','View reminders':'अनुस्मारक देखें','Total records':'कुल रिकॉर्ड','Open records':'लंबित रिकॉर्ड','Overdue':'समय सीमा पार','Resolved':'समाधान हुआ','Recent grievances':'हाल की शिकायतें','View all':'सभी देखें','Attention needed':'ध्यान आवश्यक','Record a grievance':'शिकायत दर्ज करें','Complaint title':'शिकायत का शीर्षक','Reference number':'संदर्भ संख्या','Department':'विभाग','Submission date':'जमा करने की तारीख','Expected response date':'अपेक्षित उत्तर की तारीख','Official portal':'आधिकारिक पोर्टल','Category':'श्रेणी','Description':'विवरण','Save record':'रिकॉर्ड सहेजें','Cancel':'रद्द करें','Record overview':'रिकॉर्ड का विवरण','Draft follow-up':'अनुवर्ती संदेश बनाएँ','Export history':'इतिहास डाउनलोड करें','Update deadline':'समय सीमा बदलें','Next follow-up date':'अगली अनुवर्ती तारीख','Save date':'तारीख सहेजें','Timeline':'समयरेखा','Evidence vault':'प्रमाण संग्रह','Attach':'संलग्न करें','Evidence-based closure':'प्रमाण के साथ बंद करें','Close grievance':'शिकायत बंद करें','Resolution date':'समाधान की तारीख','Run reminder check':'अनुस्मारक जाँचें','Upcoming and overdue':'आगामी और समय सीमा पार','Reminder activity':'अनुस्मारक गतिविधि','Due soon':'जल्द देय','On track':'समय पर','Record activity':'गतिविधि दर्ज करें','Save activity':'गतिविधि सहेजें','Record completeness':'रिकॉर्ड की पूर्णता','Closed':'बंद'};
 Object.assign(hi,{'Clear filters':'फ़िल्टर हटाएँ','Draft language':'मसौदे की भाषा','Editable follow-up draft':'संपादन योग्य अनुवर्ती मसौदा','Copy draft':'मसौदा कॉपी करें','Export workspace':'कार्यस्थान डाउनलोड करें','Sort grievances':'शिकायतें क्रमबद्ध करें','Newest first':'नवीनतम पहले','Earliest deadline':'सबसे निकट समय सीमा','Title A–Z':'शीर्षक A–Z','Edit record details':'रिकॉर्ड का विवरण बदलें','Save details':'विवरण सहेजें','Print record':'रिकॉर्ड प्रिंट करें','Activity date':'गतिविधि की तारीख','Search title, reference or department':'शीर्षक, संदर्भ या विभाग खोजें','Deadline status':'समय सीमा की स्थिति','All statuses':'सभी स्थितियाँ','Export history':'इतिहास डाउनलोड करें'});
 Object.assign(hi,{'Analytics':'विश्लेषण','Reporting period':'रिपोर्ट अवधि','Status breakdown':'स्थिति का विवरण','Categories':'श्रेणियाँ','Monthly submissions':'मासिक शिकायतें','Download report':'रिपोर्ट डाउनलोड करें'});
+Object.assign(hi,{'Browser notifications':'ब्राउज़र सूचनाएँ','Enable notifications':'सूचनाएँ चालू करें','Disable':'बंद करें'});
 function toggleLanguage(){language=language==='en'?'hi':'en';render()}
 function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
 function labelControls(){let n=0;document.querySelectorAll('label.field').forEach(l=>{if(l.htmlFor)return;let el=l.nextElementSibling;if(el&&['INPUT','SELECT','TEXTAREA'].includes(el.tagName)){if(!el.id)el.id='field-'+(++n);l.htmlFor=el.id}});document.querySelectorAll('.nav').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
@@ -169,6 +170,150 @@ function bind(){let f=document.getElementById('addform');if(f)f.onsubmit=async e
   event(r, 'Follow-up scheduled', previous + ' → ' + fmt(next));
   await commit();
   toast('Follow-up date saved')};f=document.getElementById('eventform');if(f)f.onsubmit=async e=>{e.preventDefault();let v=new FormData(f);let at=v.get('activityDate');if(at<r.submitted||at>dateAt())return toast('Choose an activity date between submission and today.');r.events.push({date:at,name:v.get('kind'),detail:v.get('note')});r.events.sort((a,b)=>a.date.localeCompare(b.date));await commit();toast('Activity recorded')};f=document.getElementById('fileform');if(f)f.onsubmit=async e=>{e.preventDefault();let v=new FormData(f),file=v.get('file');if(file.size>5*1024*1024||!(/^(image\/(png|jpeg|webp|gif)|application\/pdf|text\/plain)$/.test(file.type)))return toast('Use a PNG, JPEG, WebP, GIF, PDF or text file under 5 MB.');if(r.files.some(x=>x.name===file.name&&x.blob.size===file.size&&x.type===v.get('type')))return toast('This attachment is already in the evidence vault.');r.files.push({name:file.name,type:v.get('type'),blob:file,attachedAt:dateAt()});event(r,'Evidence attached',file.name);await commit();toast('Evidence saved')};f=document.getElementById('closeform');if(f)f.onsubmit=async e=>{e.preventDefault();let resolution=new FormData(f).get('date');if(resolution<r.submitted||resolution>dateAt())return toast('Choose a resolution date between submission and today.');if(!r.files.some(x=>x.type==='Resolution proof'))return toast('Attach resolution proof before closing.');r.status='Resolved';r.resolvedDate=new FormData(f).get('date');event(r,'Resolved','Confirmed on '+r.resolvedDate);await commit();toast('Grievance closed with evidence')}}
+// Shared by the page and service worker. Dates are local calendar dates.
+function notificationDay(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0')].join('-');
+}
+function notificationDistance(date, today) {
+  const difference = Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z');
+  return Number.isFinite(difference) ? Math.round(difference / 86400000) : null;
+}
+function notificationCandidates(items, today = notificationDay()) {
+  const result = [];
+  for (const record of items) {
+    if (record.status === 'Resolved') continue;
+    for (const [kind, date] of [['deadline', record.deadline], ['followup', record.next]]) {
+      if (!date) continue;
+      const remaining = notificationDistance(date, today);
+      if (remaining === null || remaining > 3) continue;
+      const phase = remaining < 0 ? 'overdue' : remaining === 0 ? 'today' : 'upcoming';
+      const message = kind === 'followup'
+        ? (remaining < 0 ? 'Follow-up is overdue' : remaining === 0 ? 'Follow-up is due today' : 'Follow-up is approaching')
+        : (remaining < 0 ? 'Response deadline is overdue' : remaining === 0 ? 'Response due today' : 'Response deadline is approaching');
+      result.push({ key: [record.id, kind, date, phase, today].join('|'),
+        id: record.id, title: message, body: record.title + ' · ' + date });
+    }
+  }
+  return result;
+}
+
+let browserNotifications = { enabled: false, background: false, supported: false };
+let notificationRegistration;
+
+function notificationStoreRead(key) {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('workspace').objectStore('workspace').get(key);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+function notificationStoreWrite(key, value) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('workspace', 'readwrite');
+    transaction.objectStore('workspace').put(value, key);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+async function initializeBrowserNotifications() {
+  browserNotifications.supported = typeof Notification !== 'undefined' &&
+    (typeof isSecureContext === 'undefined' || isSecureContext);
+  if (!browserNotifications.supported || !db) return;
+  const settings = await notificationStoreRead('notificationSettings') || {};
+  browserNotifications.enabled = Boolean(settings.enabled && Notification.permission === 'granted');
+  if (browserNotifications.enabled) {
+    await prepareNotificationWorker(false);
+    queueBrowserNotifications();
+  }
+  refreshNotificationSettings();
+}
+async function prepareNotificationWorker(userInitiated) {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  try {
+    notificationRegistration = await navigator.serviceWorker.register('./jansathi-sw.js');
+    await navigator.serviceWorker.ready;
+    const periodic = notificationRegistration.periodicSync;
+    if (periodic && navigator.permissions) {
+      const permission = await navigator.permissions.query({ name: 'periodic-background-sync' });
+      if (permission.state === 'granted' && (userInitiated || browserNotifications.enabled)) {
+        await periodic.register('jansathi-reminders', { minInterval: 12 * 60 * 60 * 1000 });
+        browserNotifications.background = true;
+      }
+    }
+  } catch (error) {
+    browserNotifications.background = false;
+  }
+}
+async function enableBrowserNotifications() {
+  if (!browserNotifications.supported) return toast('Browser notifications require a supported secure page.');
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    browserNotifications.enabled = false;
+    refreshNotificationSettings();
+    return toast('Notification permission was not granted.');
+  }
+  browserNotifications.enabled = true;
+  await notificationStoreWrite('notificationSettings', { enabled: true, appUrl: location.origin + location.pathname });
+  await prepareNotificationWorker(true);
+  queueBrowserNotifications();
+  refreshNotificationSettings();
+  toast('Browser notifications enabled.');
+}
+async function disableBrowserNotifications() {
+  browserNotifications.enabled = false;
+  browserNotifications.background = false;
+  await notificationStoreWrite('notificationSettings', { enabled: false });
+  if (notificationRegistration && notificationRegistration.periodicSync) {
+    try { await notificationRegistration.periodicSync.unregister('jansathi-reminders'); } catch (error) {}
+  }
+  refreshNotificationSettings();
+  toast('Browser notifications disabled.');
+}
+async function queueBrowserNotifications() {
+  if (!browserNotifications.enabled || !db || Notification.permission !== 'granted') return;
+  if (notificationRegistration) {
+    const worker = notificationRegistration.active || notificationRegistration.waiting;
+    if (worker) { worker.postMessage({ type: 'jansathi-check' }); return; }
+  }
+  // Without a service worker, delivery is available only while this page is open.
+  const delivered = new Set(await notificationStoreRead('notificationDelivery') || []);
+  for (const item of notificationCandidates(records)) {
+    if (delivered.has(item.key)) continue;
+    try {
+      const notification = new Notification(item.title, { body: item.body, tag: item.key });
+      notification.onclick = () => { window.focus(); go('detail', item.id); notification.close(); };
+      delivered.add(item.key);
+    } catch (error) {}
+  }
+  await notificationStoreWrite('notificationDelivery', [...delivered].slice(-500));
+}
+function notificationSettingsPanel() {
+  return '<section class="panel"><h2>Browser notifications</h2>' +
+    '<p class="muted">Receive deadline, follow-up and overdue alerts when supported.</p>' +
+    '<p id="notificationstatus" role="status"></p><div class="actions">' +
+    '<button onclick="enableBrowserNotifications()">Enable notifications</button>' +
+    '<button class="secondary" onclick="disableBrowserNotifications()">Disable</button></div>' +
+    '<p class="footnote">Background checks depend on browser support and scheduling. ' +
+    'Keep JanSathi open for regular checks when background support is unavailable.</p></section>';
+}
+function refreshNotificationSettings() {
+  const status = document.getElementById('notificationstatus');
+  if (!status) return;
+  status.textContent = !browserNotifications.supported ? 'Unavailable in this browser or context.' :
+    !browserNotifications.enabled ? 'Disabled · Permission: ' + Notification.permission :
+    browserNotifications.background ? 'Enabled · Browser-managed background checks registered.' :
+    'Enabled · Checks while JanSathi is open.';
+}
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data && event.data.type === 'jansathi-open' &&
+        records.some(record => record.id === event.data.id)) go('detail', event.data.id);
+  });
+}
 let analyticsRange = { from: '', to: '' };
 
 function calendarDistance(start, end) {
@@ -809,7 +954,11 @@ async function previewEvidence(index) {
   }
 }
 function downloadFile(i){let f=records.find(r=>r.id===selected).files[i],u=URL.createObjectURL(f.blob),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-async function checkReminders(manual=false){let added=0;alerts().forEach(r=>{let follow=r.next&&days(r.next)<=3;let key=r.id+'-'+dateAt()+'-'+state(r)+'-'+(follow?r.next:'');if(!reminderLog.some(l=>l.key===key)){reminderLog.unshift({key,date:dateAt(),text:r.title+' — '+(follow?'Follow-up scheduled for '+fmt(r.next):label(r))});added++}});if(added){try{await save()}catch(e){toast('Reminder storage failed');return}}if(manual){render();toast(added+' new reminder(s) recorded')}}
+async function checkReminders(manual=false){queueBrowserNotifications().catch(()=>{});let added=0;alerts().forEach(r=>{let follow=r.next&&days(r.next)<=3;let key=r.id+'-'+dateAt()+'-'+state(r)+'-'+(follow?r.next:'');if(!reminderLog.some(l=>l.key===key)){reminderLog.unshift({key,date:dateAt(),text:r.title+' — '+(follow?'Follow-up scheduled for '+fmt(r.next):label(r))});added++}});if(added){try{await save()}catch(e){toast('Reminder storage failed');return}}if(manual){render();toast(added+' new reminder(s) recorded')}}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>go(b.dataset.page));
-let req=indexedDB.open('JanSathiWorkspace',1);req.onupgradeneeded=()=>req.result.createObjectStore('workspace');req.onerror=()=>{app.innerHTML='<p>Browser storage unavailable. Open this file in a browser with IndexedDB enabled.</p>'};req.onsuccess=()=>{db=req.result;let q=db.transaction('workspace').objectStore('workspace').get('data');q.onsuccess=async()=>{if(q.result){records=q.result.records;reminderLog=q.result.reminderLog||[]}else{records=seed();await save()}await checkReminders();render()}};setInterval(()=>{if(db)checkReminders()},60000);
+let req=indexedDB.open('JanSathiWorkspace',1);req.onupgradeneeded=()=>req.result.createObjectStore('workspace');req.onerror=()=>{app.innerHTML='<p>Browser storage unavailable. Open this file in a browser with IndexedDB enabled.</p>'};req.onsuccess=()=>{db=req.result;let q=db.transaction('workspace').objectStore('workspace').get('data');q.onsuccess=async()=>{if(q.result){records=q.result.records;reminderLog=q.result.reminderLog||[]}else{records=seed();await save()}await checkReminders();render();
+  initializeBrowserNotifications().catch(()=>{});
+  const requested = new URLSearchParams(location.search).get('grievance');
+  if (requested && records.some(record => record.id === requested)) go('detail', requested);
+}};setInterval(()=>{if(db)checkReminders()},60000);
 </script></body></html>

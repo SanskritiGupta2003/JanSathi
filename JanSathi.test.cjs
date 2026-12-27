@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -259,4 +259,26 @@ test('CSV exports quoted department names and missing duration values', () => {
   assert.ok(csv.includes('"Water, ""North"""'));
   assert.ok(csv.includes('"Duration sample"'));
   assert.ok(csv.includes('"0","","0"'));
+});
+
+test('notification candidates include deadline and follow-up phases but exclude closed records', () => {
+  const today = '2026-12-27';
+  const rows = app.notificationCandidates([
+    { id: 'a', title: 'Water', status: 'Pending', deadline: '2026-12-26', next: '2026-12-27' },
+    { id: 'b', title: 'Road', status: 'Pending', deadline: '2026-12-30', next: '2026-12-31' },
+    { id: 'c', title: 'Light', status: 'Resolved', deadline: '2026-12-26' }
+  ], today);
+  assert.equal(rows.length, 3);
+  assert.ok(rows[0].title.includes('overdue'));
+  assert.ok(rows[1].title.includes('today'));
+  assert.ok(rows[2].title.includes('approaching'));
+  assert.notEqual(rows[0].key, rows[1].key);
+});
+
+test('notification keys are stable per date and change on a new day', () => {
+  const records = [{ id: 'a', title: 'Water', status: 'Pending', deadline: '2026-12-27' }];
+  const first = app.notificationCandidates(records, '2026-12-27')[0];
+  assert.equal(first.key, app.notificationCandidates(records, '2026-12-27')[0].key);
+  assert.notEqual(first.key, app.notificationCandidates(records, '2026-12-28')[0].key);
+  assert.equal(app.notificationDistance('invalid', '2026-12-27'), null);
 });
