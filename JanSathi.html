@@ -252,13 +252,14 @@ function openMetric(i){go('records');document.getElementById('statusfilter').val
 function resetFilters(){document.getElementById('search').value='';document.getElementById('statusfilter').value='all';document.getElementById('sortrecords').value='recent';filterRecords()}
 function alerts(){return records.filter(r=>(['overdue','due'].includes(state(r))||(r.status!=='Resolved'&&r.next&&days(r.next)<=3))).sort((a,b)=>days(a.deadline)-days(b.deadline))}
 function alertList(){return alerts().map(r=>'<div class="notice '+(state(r)==='overdue'?'red':'')+'"><strong>'+esc(r.title)+'</strong><br>'+ (r.next&&days(r.next)<=3&&days(r.deadline)>3?(days(r.next)<=0?'Follow-up date reached':'Follow-up in '+days(r.next)+' day(s)'):days(r.deadline)<0?Math.abs(days(r.deadline))+' day(s) overdue':days(r.deadline)===0?'Due today':'Due in '+days(r.deadline)+' day(s)')+'<br><button class="link" style="background:none;color:inherit;padding:4px 0" onclick="go(\'detail\',\''+r.id+'\')">View record →</button></div>').join('')||'<p class="muted">No upcoming or overdue deadlines.</p>'}
-function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='department-records'&&b.dataset.page==='departments')||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add','csv-import'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
+function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(page==='bulk-followup'&&b.dataset.page==='reminders')||(page==='department-records'&&b.dataset.page==='departments')||(page==='dashboard-drilldown'&&b.dataset.page==='dashboard')||(['detail','add','csv-import'].includes(page)&&b.dataset.page==='records')));let r=records.find(x=>x.id===selected);
 if(page==='dashboard')app.innerHTML=dashboardView();
 if(page==='dashboard-drilldown')app.innerHTML=dashboardDrillView();
 if(page==='csv-import')app.innerHTML=csvImportView();
 if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",'')+btn('Import CSV',"go('csv-import')"))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
 if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Education</option><option>Electricity</option><option>Roads</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea>'+locationFields()+'<div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
-if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel()+calendarPanel();
+if(page==='bulk-followup')app.innerHTML=bulkFollowupView();
+if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', '')+btn('Schedule multiple follow-ups',"go('bulk-followup')"))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel()+calendarPanel();
 if(page==='portals')app.innerHTML=head('Official channels','Open the official site and submit or check status there.')+['CPGRAMS|https://pgportal.gov.in/|Central public grievances','MP CM Helpline|https://cmhelpline.mp.gov.in/|Madhya Pradesh grievance channel'].map(s=>{let [n,u,d]=s.split('|');return '<section class="panel row"><div><h2>'+n+'</h2><p class="muted">'+d+'</p></div><a target="_blank" rel="noopener noreferrer" href="'+u+'">Open official site ↗</a></section>'}).join('')+'<p class="footnote">Availability and escalation rules depend on the channel. JanSathi does not access government accounts.</p>';
 if(page==='detail'&&r){let complete=[!!r.ref, r.files.length>0,!!r.deadline,r.events.some(e=>e.name==='Follow-up recorded')].filter(Boolean).length;app.innerHTML=head(esc(r.title),esc(r.ref)+' · '+esc(r.department),btn('← All records',"go('records')"))+'<div class="grid"><div><section class="panel" id="recordoverview"><div class="row"><h2>Record overview</h2>'+tag(r)+'</div><p>'+esc(r.description)+'</p><small>Submitted '+fmt(r.submitted)+' · Expected response '+fmt(r.deadline)+'</small><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(r.portal)+'">Open official channel ↗</a>'+btn('Draft follow-up','showDraft()')+btn('Export history','exportHistory()')+btn('Individual report',"go('reports',selected)")+btn('Print record','window.print()')+'</div><form id="deadlineform"><label class="field">Expected response date</label><div class="row"><input type="date" name="deadline" required value="'+esc(r.deadline)+'"><button>Update deadline</button></div></form><details><summary>Edit record details</summary><form id="editrecord"><label class="field">Complaint title</label><input name="title" required maxlength="120" value="'+esc(r.title)+'"><label class="field">Department</label><input name="department" required maxlength="100" value="'+esc(r.department)+'"><label class="field">Description</label><textarea name="description">'+esc(r.description)+'</textarea><div class="actions"><button>Save details</button></div></form></details><div id="draft"></div><form id="followdate"><label class="field">Next follow-up date</label><div class="row"><input type="date" name="next" id="nextfollowdate" required value="'+esc(r.next||r.deadline)+'"><button>Save date</button></div><div class="actions" aria-label="Suggested follow-up intervals"><button type="button" class="secondary" onclick="suggestFollowup(1)">Tomorrow</button><button type="button" class="secondary" onclick="suggestFollowup(3)">In 3 days</button><button type="button" class="secondary" onclick="suggestFollowup(7)">In 7 days</button></div><div class="actions"><button type="button" class="secondary" onclick="clearFollowup()">Clear date</button></div></form></section><section class="panel"><h2>Timeline</h2><div class="formgrid"><div><label class="field" for="timelinefilter">Activity type</label><select id="timelinefilter" onchange="refreshTimeline()"><option value="all">All activity</option><option value="follow">Follow-ups</option><option value="response">Department responses</option><option value="other">Other activity</option></select></div><div><label class="field" for="timelineorder">Timeline order</label><select id="timelineorder" onchange="refreshTimeline()"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div></div><label class="field" for="timelinesearch">Search activity notes</label><input id="timelinesearch" oninput="refreshTimeline()" placeholder="Search activity"><div class="formgrid"><div><label class="field" for="timelinefrom">From date</label><input type="date" id="timelinefrom" onchange="refreshTimeline()"></div><div><label class="field" for="timelineto">To date</label><input type="date" id="timelineto" onchange="refreshTimeline()"></div></div><button type="button" class="secondary" onclick="resetTimelineFilters()">Clear timeline filters</button><p class="footnote" id="timelinecount" role="status">'+r.events.length+' of '+r.events.length+' activities</p><div id="timelineitems">'+timelineEntries(r.events)+'</div><form id="eventform"><label class="field">Record activity</label><select name="kind"><option>Follow-up recorded</option><option>Acknowledgement received</option><option>Department response</option></select><label class="field">Activity date</label><input type="date" name="activityDate" required min="'+esc(r.submitted)+'" max="'+dateAt()+'" value="'+dateAt()+'"><input name="note" required placeholder="What happened?"><div class="actions"><button>Save activity</button></div></form></section></div><div>'+checklistPanel(r)+'<section class="panel" id="evidencevault"><h2>Evidence vault</h2><label class="field" for="evidencesearch">Search filenames</label><input id="evidencesearch" oninput="refreshEvidence()" placeholder="File name"><label class="field" for="evidencefilter">Filter evidence type</label><select id="evidencefilter" onchange="refreshEvidence()"><option value="all">All evidence</option><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><p class="footnote" id="evidencecount" role="status">'+r.files.length+' attachments</p><div id="evidenceitems">'+evidenceList(r)+'</div><form id="fileform"><label class="field">Attach evidence (max 5 MB)</label><input type="file" name="file" accept="image/*,application/pdf,text/plain" required><label class="field">Evidence type</label><select name="type"><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><div class="actions"><button>Attach</button></div></form></section>'+(r.status!=='Resolved'?'<section class="panel"><h2>Evidence-based closure</h2><form id="closeform"><label class="field">Resolution date</label><input type="date" name="date" value="'+dateAt()+'" required><label class="field"><input type="checkbox" name="confirm" required style="width:auto"> I confirm the issue is resolved.</label><div class="actions"><button>Close grievance</button></div><p class="footnote">Attach evidence with type Resolution proof first.</p></form></section>':'<section class="panel"><h2>Closed</h2><p>History and evidence remain available.</p></section>')+'</div></div>'}
 if(page==='departments')app.innerHTML=head('Department statistics','Compare complaint volume and resolution across departments.')+departmentStatsView();
@@ -267,7 +268,7 @@ if(page==='reports')app.innerHTML=head('Advanced reporting','Prepare complaint s
 if(page==='mapping')app.innerHTML=head('Complaint map','Explore locally recorded complaint locations.')+mappingView();
 if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r));
 if(page==='analytics')app.innerHTML=head('Grievance analytics','Explore trends in your locally recorded grievances.')+analyticsView();
-bind();if(page==='csv-import')bindCSVImport();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
+bind();if(page==='bulk-followup')bindBulkFollowup();if(page==='csv-import')bindCSVImport();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
 const hi={'Dashboard':'डैशबोर्ड','My grievances':'मेरी शिकायतें','Reminder center':'अनुस्मारक केंद्र','Official channels':'आधिकारिक पोर्टल','Citizen workspace':'नागरिक कार्यक्षेत्र','Local demo':'स्थानीय डेमो','Grievance dashboard':'शिकायत डैशबोर्ड','Your personal follow-through overview.':'अपनी शिकायतों की प्रगति देखें।','+ Add grievance':'+ शिकायत जोड़ें','Keep every follow-up on track':'हर अनुवर्ती कार्रवाई पर नज़र रखें','Record references, monitor deadlines and preserve resolution proof.':'संदर्भ संख्या, समय सीमा और समाधान का प्रमाण सहेजें।','View reminders':'अनुस्मारक देखें','Total records':'कुल रिकॉर्ड','Open records':'लंबित रिकॉर्ड','Overdue':'समय सीमा पार','Resolved':'समाधान हुआ','Recent grievances':'हाल की शिकायतें','View all':'सभी देखें','Attention needed':'ध्यान आवश्यक','Record a grievance':'शिकायत दर्ज करें','Complaint title':'शिकायत का शीर्षक','Reference number':'संदर्भ संख्या','Department':'विभाग','Submission date':'जमा करने की तारीख','Expected response date':'अपेक्षित उत्तर की तारीख','Official portal':'आधिकारिक पोर्टल','Category':'श्रेणी','Description':'विवरण','Save record':'रिकॉर्ड सहेजें','Cancel':'रद्द करें','Record overview':'रिकॉर्ड का विवरण','Draft follow-up':'अनुवर्ती संदेश बनाएँ','Export history':'इतिहास डाउनलोड करें','Update deadline':'समय सीमा बदलें','Next follow-up date':'अगली अनुवर्ती तारीख','Save date':'तारीख सहेजें','Timeline':'समयरेखा','Evidence vault':'प्रमाण संग्रह','Attach':'संलग्न करें','Evidence-based closure':'प्रमाण के साथ बंद करें','Close grievance':'शिकायत बंद करें','Resolution date':'समाधान की तारीख','Run reminder check':'अनुस्मारक जाँचें','Upcoming and overdue':'आगामी और समय सीमा पार','Reminder activity':'अनुस्मारक गतिविधि','Due soon':'जल्द देय','On track':'समय पर','Record activity':'गतिविधि दर्ज करें','Save activity':'गतिविधि सहेजें','Record completeness':'रिकॉर्ड की पूर्णता','Closed':'बंद'};
 Object.assign(hi,{'Clear filters':'फ़िल्टर हटाएँ','Draft language':'मसौदे की भाषा','Editable follow-up draft':'संपादन योग्य अनुवर्ती मसौदा','Copy draft':'मसौदा कॉपी करें','Export workspace':'कार्यस्थान डाउनलोड करें','Sort grievances':'शिकायतें क्रमबद्ध करें','Newest first':'नवीनतम पहले','Earliest deadline':'सबसे निकट समय सीमा','Title A–Z':'शीर्षक A–Z','Edit record details':'रिकॉर्ड का विवरण बदलें','Save details':'विवरण सहेजें','Print record':'रिकॉर्ड प्रिंट करें','Activity date':'गतिविधि की तारीख','Search title, reference or department':'शीर्षक, संदर्भ या विभाग खोजें','Deadline status':'समय सीमा की स्थिति','All statuses':'सभी स्थितियाँ','Export history':'इतिहास डाउनलोड करें'});
 Object.assign(hi,{'Analytics':'विश्लेषण','Reporting period':'रिपोर्ट अवधि','Status breakdown':'स्थिति का विवरण','Categories':'श्रेणियाँ','Monthly submissions':'मासिक शिकायतें','Download report':'रिपोर्ट डाउनलोड करें'});
@@ -1288,6 +1289,97 @@ function downloadCalendar() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     status.textContent = actions.length + ' calendar events exported.';
   } catch (error) { status.textContent = error.message; }
+}
+
+function planBulkFollowup(items, ids, date, today = dateAt()) {
+  importDate(date, 'Follow-up date');
+  if (date < today) throw new Error('Choose today or a future follow-up date.');
+  const chosen = new Set(ids);
+  const changes = [], skipped = [];
+  for (const record of items) {
+    if (!chosen.has(record.id)) continue;
+    if (record.status === 'Resolved' || record.next === date) {
+      skipped.push(record.id); continue;
+    }
+    changes.push({ id: record.id, previous: record.next || '', next: date });
+  }
+  return { changes, skipped };
+}
+function applyBulkFollowup(items, plan, today = dateAt()) {
+  const changes = new Map(plan.changes.map(change => [change.id, change]));
+  return items.map(record => {
+    const change = changes.get(record.id);
+    if (!change || record.status === 'Resolved' || (record.next || '') !== change.previous) return record;
+    return { ...record, next: change.next, events: [...record.events, {
+      date: today, name: 'Follow-up scheduled',
+      detail: (change.previous || 'Not scheduled') + ' → ' + change.next + ' (bulk schedule)'
+    }] };
+  });
+}
+function bulkFollowupView() {
+  const open = records.filter(r => r.status !== 'Resolved');
+  return head('Schedule follow-ups', 'Choose open complaints and review the proposed date.',
+    btn('Back to reminders', "go('reminders')")) +
+    '<section class="panel"><label class="field" for="bulkdate">Follow-up date</label>' +
+    '<input id="bulkdate" type="date" min="' + dateAt() + '" value="' + dateAt(3) + '">' +
+    '<div class="actions"><button class="secondary" onclick="selectBulk(true)">Select all</button>' +
+    '<button class="secondary" onclick="selectBulk(false)">Clear selection</button></div>' +
+    '<fieldset><legend>Open complaints</legend>' + (open.map(r =>
+      '<div class="item"><label><input type="checkbox" class="bulkchoice" value="' + esc(r.id) +
+      '" style="width:auto"> ' + esc(r.title) + ' · ' + esc(r.ref) + '</label><br><small>Current follow-up: ' +
+      esc(r.next || 'Not scheduled') + '</small></div>').join('') || '<p>No open complaints.</p>') +
+    '</fieldset><div class="actions"><button onclick="previewBulk()">Preview changes</button>' +
+    '<button id="bulkconfirm" disabled onclick="confirmBulk()">Save schedule</button></div>' +
+    '<p id="bulkstatus" role="status"></p><div id="bulkpreview"></div></section>';
+}
+let bulkPlan = null;
+function clearBulkPreview() {
+  bulkPlan = null;
+  const button = document.getElementById('bulkconfirm');
+  if (button) button.disabled = true;
+  const preview = document.getElementById('bulkpreview');
+  if (preview) preview.innerHTML = '';
+}
+function selectBulk(checked) {
+  document.querySelectorAll('.bulkchoice').forEach(box => { box.checked = checked; });
+  clearBulkPreview();
+}
+function previewBulk() {
+  const status = document.getElementById('bulkstatus');
+  clearBulkPreview();
+  try {
+    const ids = [...document.querySelectorAll('.bulkchoice:checked')].map(box => box.value);
+    bulkPlan = planBulkFollowup(records, ids, document.getElementById('bulkdate').value);
+    status.textContent = bulkPlan.changes.length + ' changes · ' + bulkPlan.skipped.length + ' unchanged.';
+    document.getElementById('bulkpreview').innerHTML = bulkPlan.changes.map(change => {
+      const record = records.find(r => r.id === change.id);
+      return '<div class="item">' + esc(record.title) + ' · ' + esc(change.previous || 'Not scheduled') +
+        ' → ' + esc(change.next) + '</div>';
+    }).join('');
+    document.getElementById('bulkconfirm').disabled = !bulkPlan.changes.length;
+  } catch (error) { status.textContent = error.message; }
+}
+async function confirmBulk() {
+  if (!bulkPlan || !bulkPlan.changes.length) return;
+  const button = document.getElementById('bulkconfirm');
+  button.disabled = true;
+  try {
+    const next = applyBulkFollowup(records, bulkPlan);
+    const changed = next.filter((record, i) => record !== records[i]).length;
+    await saveWorkspaceSnapshot(next, reminderLog);
+    records = next; bulkPlan = null;
+    queueBrowserNotifications().catch(() => {});
+    go('reminders'); toast(changed + ' follow-up dates saved.');
+  } catch (error) {
+    document.getElementById('bulkstatus').textContent = 'Could not save. Existing records are unchanged.';
+    button.disabled = false;
+  }
+}
+function bindBulkFollowup() {
+  const date = document.getElementById('bulkdate');
+  if (!date) return;
+  date.onchange = clearBulkPreview;
+  document.querySelectorAll('.bulkchoice').forEach(box => box.onchange = clearBulkPreview);
 }
 
 let analyticsRange = { from: '', to: '' };

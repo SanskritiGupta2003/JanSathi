@@ -26,7 +26,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({planBulkFollowup, applyBulkFollowup, calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -477,4 +477,27 @@ test('calendar lines fold by UTF-8 bytes and escape multiline text', () => {
   const folded = app.calendarFold('SUMMARY:' + 'ह'.repeat(60));
   for (const line of folded.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75);
   assert.equal(app.calendarEscape('a;b,c\nx'), 'a\\;b\\,c\\nx');
+});
+
+
+test('bulk follow-up planning skips closed and unchanged records', () => {
+  const items = [
+    { id: 'a', status: 'Pending', events: [], next: '2026-12-28' },
+    { id: 'b', status: 'Resolved', events: [] },
+    { id: 'c', status: 'Pending', events: [], next: '2026-12-30' }
+  ];
+  const plan = app.planBulkFollowup(items, ['a', 'b', 'c'], '2026-12-30', '2026-12-27');
+  assert.equal(plan.changes.length, 1);
+  assert.equal(plan.skipped.length, 2);
+  const result = app.applyBulkFollowup(items, plan, '2026-12-27');
+  assert.equal(result[0].next, '2026-12-30');
+  assert.equal(result[0].events.length, 1);
+  assert.equal(items[0].next, '2026-12-28');
+  assert.throws(() => app.planBulkFollowup(items, ['a'], '2026-12-26', '2026-12-27'));
+});
+test('bulk application preserves records changed after preview', () => {
+  const items = [{ id: 'a', status: 'Pending', events: [], next: '' }];
+  const plan = app.planBulkFollowup(items, ['a'], '2026-12-30', '2026-12-27');
+  const changed = [{ ...items[0], next: '2026-12-29' }];
+  assert.equal(app.applyBulkFollowup(changed, plan)[0].next, '2026-12-29');
 });
