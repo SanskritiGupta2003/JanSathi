@@ -17,6 +17,7 @@ const context = {
   indexedDB: { open: () => ({}) },
   crypto: webcrypto,
   setInterval: () => {},
+  TextEncoder,
   Blob,
   btoa,
   atob,
@@ -25,7 +26,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({calendarDate, calendarEscape, calendarFold, calendarActions, calendarFile, dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseCSV, prepareCSVImport, importDate, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -457,4 +458,23 @@ test('CSV preview rejects missing headers and backwards deadlines', () => {
   const rows = app.prepareCSVImport('title,reference,department,submitted,deadline\n' +
     'Test,R1,Water,2026-02-01,2026-01-01', [], '2026-12-27');
   assert.equal(rows[0].state, 'invalid');
+});
+
+
+test('calendar export filters open actions and includes all-day end dates', () => {
+  const rows = app.calendarActions([
+    { id: '1', title: 'Water, supply', ref: 'R1', status: 'Pending', deadline: '2026-12-31', next: '2026-12-30' },
+    { id: '2', status: 'Resolved', deadline: '2026-12-30' }
+  ], '2026-12-31', '2026-12-31');
+  assert.equal(rows.length, 1);
+  const file = app.calendarFile(rows, new Date('2026-12-01T00:00:00Z'));
+  assert.ok(file.includes('DTEND;VALUE=DATE:20270101'));
+  assert.ok(file.includes('Water\\, supply'));
+  assert.ok(file.includes('DTSTAMP:20261201T000000Z'));
+  assert.throws(() => app.calendarActions([], '2026-12-31', '2026-12-01'));
+});
+test('calendar lines fold by UTF-8 bytes and escape multiline text', () => {
+  const folded = app.calendarFold('SUMMARY:' + 'ह'.repeat(60));
+  for (const line of folded.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75);
+  assert.equal(app.calendarEscape('a;b,c\nx'), 'a\\;b\\,c\\nx');
 });

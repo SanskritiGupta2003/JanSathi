@@ -258,7 +258,7 @@ if(page==='dashboard-drilldown')app.innerHTML=dashboardDrillView();
 if(page==='csv-import')app.innerHTML=csvImportView();
 if(page==='records')app.innerHTML=head('My grievances','All your personally recorded complaints.',btn('+ Add grievance',"go('add')",'')+btn('Import CSV',"go('csv-import')"))+'<section class="panel"><div class="formgrid"><div><label class="field" for="search">Search title, reference or department</label><input id="search" oninput="filterRecords()" placeholder="Search grievances"></div><div><label class="field" for="statusfilter">Deadline status</label><select id="statusfilter" onchange="filterRecords()"><option value="all">All statuses</option><option value="open">Open records</option><option value="pending">On track</option><option value="due">Due soon</option><option value="overdue">Overdue</option><option value="resolved">Resolved</option></select></div></div><label class="field" for="sortrecords">Sort grievances</label><select id="sortrecords" onchange="filterRecords()"><option value="recent">Newest first</option><option value="deadline">Earliest deadline</option><option value="title">Title A–Z</option></select><div class="row"><small id="resultcount" role="status">'+records.length+' records</small><button class="secondary" onclick="resetFilters()">Clear filters</button></div><div id="filtered">'+list(records)+'</div></section>';
 if(page==='add')app.innerHTML=head('Record a grievance','Enter details from your official submission.')+'<form class="panel" id="addform"><label class="field">Complaint title</label><input name="title" required maxlength="120" placeholder="Street light not working"><div class="formgrid"><div><label class="field">Reference number</label><input name="ref" required maxlength="80"></div><div><label class="field">Department</label><input name="department" required maxlength="100"></div><div><label class="field">Submission date</label><input type="date" name="submitted" required value="'+dateAt()+'"></div><div><label class="field">Expected response date</label><input type="date" name="deadline" required value="'+dateAt(7)+'"></div></div><label class="field">Category</label><select name="category"><option>Infrastructure</option><option>Education</option><option>Electricity</option><option>Roads</option><option>Water</option><option>Sanitation</option><option>Electricity</option><option>Other</option></select><label class="field">Official portal</label><select name="portal"><option value="https://pgportal.gov.in/">CPGRAMS</option><option value="https://cmhelpline.mp.gov.in/">MP CM Helpline</option></select><label class="field">Description</label><textarea name="description"></textarea>'+locationFields()+'<div class="actions"><button>Save record</button>'+btn('Cancel',"go('records')")+'</div></form>';
-if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel();
+if(page==='reminders')app.innerHTML=head('Reminder center','Calculated from your recorded response dates.',btn('Run reminder check','checkReminders(true)', ''))+'<div class="grid"><section class="panel"><h2>Upcoming and overdue</h2>'+alertList()+'</section><section class="panel"><h2>Reminder activity</h2>'+(reminderLog.length?reminderLog.map(l=>'<div class="item">'+esc(l.text)+'<br><small>'+fmt(l.date)+'</small></div>').join(''):'<p class="muted">Run a check to record in-app reminders.</p>')+'</section></div>'+notificationSettingsPanel()+calendarPanel();
 if(page==='portals')app.innerHTML=head('Official channels','Open the official site and submit or check status there.')+['CPGRAMS|https://pgportal.gov.in/|Central public grievances','MP CM Helpline|https://cmhelpline.mp.gov.in/|Madhya Pradesh grievance channel'].map(s=>{let [n,u,d]=s.split('|');return '<section class="panel row"><div><h2>'+n+'</h2><p class="muted">'+d+'</p></div><a target="_blank" rel="noopener noreferrer" href="'+u+'">Open official site ↗</a></section>'}).join('')+'<p class="footnote">Availability and escalation rules depend on the channel. JanSathi does not access government accounts.</p>';
 if(page==='detail'&&r){let complete=[!!r.ref, r.files.length>0,!!r.deadline,r.events.some(e=>e.name==='Follow-up recorded')].filter(Boolean).length;app.innerHTML=head(esc(r.title),esc(r.ref)+' · '+esc(r.department),btn('← All records',"go('records')"))+'<div class="grid"><div><section class="panel" id="recordoverview"><div class="row"><h2>Record overview</h2>'+tag(r)+'</div><p>'+esc(r.description)+'</p><small>Submitted '+fmt(r.submitted)+' · Expected response '+fmt(r.deadline)+'</small><div class="actions"><a target="_blank" rel="noopener noreferrer" href="'+esc(r.portal)+'">Open official channel ↗</a>'+btn('Draft follow-up','showDraft()')+btn('Export history','exportHistory()')+btn('Individual report',"go('reports',selected)")+btn('Print record','window.print()')+'</div><form id="deadlineform"><label class="field">Expected response date</label><div class="row"><input type="date" name="deadline" required value="'+esc(r.deadline)+'"><button>Update deadline</button></div></form><details><summary>Edit record details</summary><form id="editrecord"><label class="field">Complaint title</label><input name="title" required maxlength="120" value="'+esc(r.title)+'"><label class="field">Department</label><input name="department" required maxlength="100" value="'+esc(r.department)+'"><label class="field">Description</label><textarea name="description">'+esc(r.description)+'</textarea><div class="actions"><button>Save details</button></div></form></details><div id="draft"></div><form id="followdate"><label class="field">Next follow-up date</label><div class="row"><input type="date" name="next" id="nextfollowdate" required value="'+esc(r.next||r.deadline)+'"><button>Save date</button></div><div class="actions" aria-label="Suggested follow-up intervals"><button type="button" class="secondary" onclick="suggestFollowup(1)">Tomorrow</button><button type="button" class="secondary" onclick="suggestFollowup(3)">In 3 days</button><button type="button" class="secondary" onclick="suggestFollowup(7)">In 7 days</button></div><div class="actions"><button type="button" class="secondary" onclick="clearFollowup()">Clear date</button></div></form></section><section class="panel"><h2>Timeline</h2><div class="formgrid"><div><label class="field" for="timelinefilter">Activity type</label><select id="timelinefilter" onchange="refreshTimeline()"><option value="all">All activity</option><option value="follow">Follow-ups</option><option value="response">Department responses</option><option value="other">Other activity</option></select></div><div><label class="field" for="timelineorder">Timeline order</label><select id="timelineorder" onchange="refreshTimeline()"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div></div><label class="field" for="timelinesearch">Search activity notes</label><input id="timelinesearch" oninput="refreshTimeline()" placeholder="Search activity"><div class="formgrid"><div><label class="field" for="timelinefrom">From date</label><input type="date" id="timelinefrom" onchange="refreshTimeline()"></div><div><label class="field" for="timelineto">To date</label><input type="date" id="timelineto" onchange="refreshTimeline()"></div></div><button type="button" class="secondary" onclick="resetTimelineFilters()">Clear timeline filters</button><p class="footnote" id="timelinecount" role="status">'+r.events.length+' of '+r.events.length+' activities</p><div id="timelineitems">'+timelineEntries(r.events)+'</div><form id="eventform"><label class="field">Record activity</label><select name="kind"><option>Follow-up recorded</option><option>Acknowledgement received</option><option>Department response</option></select><label class="field">Activity date</label><input type="date" name="activityDate" required min="'+esc(r.submitted)+'" max="'+dateAt()+'" value="'+dateAt()+'"><input name="note" required placeholder="What happened?"><div class="actions"><button>Save activity</button></div></form></section></div><div>'+checklistPanel(r)+'<section class="panel" id="evidencevault"><h2>Evidence vault</h2><label class="field" for="evidencesearch">Search filenames</label><input id="evidencesearch" oninput="refreshEvidence()" placeholder="File name"><label class="field" for="evidencefilter">Filter evidence type</label><select id="evidencefilter" onchange="refreshEvidence()"><option value="all">All evidence</option><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><p class="footnote" id="evidencecount" role="status">'+r.files.length+' attachments</p><div id="evidenceitems">'+evidenceList(r)+'</div><form id="fileform"><label class="field">Attach evidence (max 5 MB)</label><input type="file" name="file" accept="image/*,application/pdf,text/plain" required><label class="field">Evidence type</label><select name="type"><option>Submission receipt</option><option>Before resolution</option><option>Department response</option><option>Resolution proof</option></select><div class="actions"><button>Attach</button></div></form></section>'+(r.status!=='Resolved'?'<section class="panel"><h2>Evidence-based closure</h2><form id="closeform"><label class="field">Resolution date</label><input type="date" name="date" value="'+dateAt()+'" required><label class="field"><input type="checkbox" name="confirm" required style="width:auto"> I confirm the issue is resolved.</label><div class="actions"><button>Close grievance</button></div><p class="footnote">Attach evidence with type Resolution proof first.</p></form></section>':'<section class="panel"><h2>Closed</h2><p>History and evidence remain available.</p></section>')+'</div></div>'}
 if(page==='departments')app.innerHTML=head('Department statistics','Compare complaint volume and resolution across departments.')+departmentStatsView();
@@ -1221,6 +1221,73 @@ function bindCSVImport() {
       confirm.disabled = false; input.disabled = false; portal.disabled = false;
     }
   };
+}
+
+function calendarDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
+  const parsed = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? parsed : null;
+}
+function calendarEscape(value) {
+  return String(value ?? '').replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;').replace(/,/g, '\\,');
+}
+function calendarFold(line) {
+  const encoder = new TextEncoder();
+  let result = '', part = '', bytes = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 75) { result += part + '\r\n'; part = ' '; bytes = 1; }
+    part += char; bytes += size;
+  }
+  return result + part;
+}
+function calendarActions(items, from = '', to = '') {
+  if (from && to && from > to) throw new Error('From date must precede To date.');
+  return items.filter(r => r.status !== 'Resolved').flatMap(r =>
+    [['Response deadline', r.deadline], ['Follow-up', r.next]].filter(([, date]) =>
+      calendarDate(date) && (!from || date >= from) && (!to || date <= to)
+    ).map(([kind, date]) => ({ id: r.id, title: r.title, ref: r.ref, kind, date }))
+  ).sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+}
+function calendarFile(actions, stamp = new Date()) {
+  const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JanSathi//Follow-up calendar//EN', 'CALSCALE:GREGORIAN'];
+  for (const item of actions) {
+    const start = calendarDate(item.date);
+    if (!start) continue;
+    const end = new Date(start.getTime() + 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    lines.push('BEGIN:VEVENT', 'UID:' + calendarEscape(item.id + '-' + item.kind.replace(/\s/g, '') + '-' + item.date + '@jansathi.local'),
+      'DTSTAMP:' + dtstamp, 'DTSTART;VALUE=DATE:' + item.date.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + end,
+      'SUMMARY:' + calendarEscape(item.kind + ': ' + item.title),
+      'DESCRIPTION:' + calendarEscape('Reference: ' + item.ref), 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.map(calendarFold).join('\r\n') + '\r\n';
+}
+function calendarPanel() {
+  return '<section class="panel"><h2>Export action calendar</h2><p class="muted">Choose dates for an all-day calendar file.</p>' +
+    '<div class="formgrid"><div><label class="field" for="calfrom">From</label><input id="calfrom" type="date" value="' +
+    dateAt() + '"></div><div><label class="field" for="calto">To</label><input id="calto" type="date" value="' +
+    dateAt(30) + '"></div></div><div class="actions"><button onclick="downloadCalendar()">Download .ics</button>' +
+    '<button class="secondary" onclick="calendarAllDates()">All dates</button></div>' +
+    '<p id="calstatus" role="status"></p></section>';
+}
+function calendarAllDates() {
+  document.getElementById('calfrom').value = '';
+  document.getElementById('calto').value = '';
+}
+function downloadCalendar() {
+  const status = document.getElementById('calstatus');
+  try {
+    const actions = calendarActions(records, document.getElementById('calfrom').value, document.getElementById('calto').value);
+    if (!actions.length) { status.textContent = 'No actions in this period.'; return; }
+    const url = URL.createObjectURL(new Blob([calendarFile(actions)], { type: 'text/calendar;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'JanSathi-actions-' + dateAt() + '.ics'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = actions.length + ' calendar events exported.';
+  } catch (error) { status.textContent = error.message; }
 }
 
 let analyticsRange = { from: '', to: '' };
