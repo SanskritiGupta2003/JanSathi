@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -343,4 +343,33 @@ test('area statistics group case-insensitively and map omits unlocated records',
   assert.equal(north.resolved, 1);
   assert.equal(north.overdue, 1);
   assert.equal(app.mapPoints(records).length, 1);
+});
+
+test('report evidence index includes metadata and handles empty attachments', () => {
+  const rows = app.reportEvidence([{ ref: 'R1', title: 'Water', files: [
+    { name: 'receipt.txt', type: 'Submission receipt', attachedAt: '2026-12-01', blob: new Blob(['abc']) }
+  ] }, { ref: 'R2', files: [] }]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].bytes, 3);
+  assert.equal(rows[0].number, 1);
+});
+test('report CSV escapes quotes and prefixes formula-like values', () => {
+  assert.equal(app.reportCSVCell('=1+1'), '"' + String.fromCharCode(39) + '=1+1"');
+  assert.equal(app.reportCSVCell('a,"b"'), '"a,""b""' + '"');
+  const csv = app.reportCSV([{ ref: 'R1', title: 'Water', files: [
+    { name: 'note.txt', type: 'Resolution proof', blob: new Blob(['x']) }
+  ] }], 'evidence');
+  assert.ok(csv.includes('"note.txt"'));
+  assert.ok(csv.includes('\r\n'));
+});
+test('printable report escapes complaint text and keeps attachments indexed per record', () => {
+  const report = app.reportDocument([
+    { title: '<Water>', ref: 'R1', department: 'Water', submitted: app.dateAt(-2),
+      deadline: app.dateAt(), status: 'Pending', events: [], files: [{ name: 'one.txt', type: 'Receipt', blob: new Blob(['x']) }] },
+    { title: '<Water>', ref: 'R1', department: 'Other', submitted: app.dateAt(-2),
+      deadline: app.dateAt(), status: 'Pending', events: [], files: [] }
+  ]);
+  assert.ok(report.includes('&lt;Water&gt;'));
+  assert.ok(report.includes('Evidence attachment index'));
+  assert.equal((report.match(/one.txt/g) || []).length, 1);
 });
