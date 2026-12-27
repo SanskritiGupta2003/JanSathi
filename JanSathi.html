@@ -32,9 +32,81 @@
 .dash-month{display:grid;grid-template-columns:65px minmax(40px,1fr) 28px;align-items:center;gap:9px;width:100%;background:transparent;color:#182e3c;text-align:left;padding:9px 0}
 .dash-track{display:flex;height:13px;background:#e2eceb;border-radius:7px;overflow:hidden}
 .dash-track i{display:block;height:100%}
+.skip-link{position:fixed;top:8px;left:8px;z-index:100;transform:translateY(-150%);background:white;color:#102f3b;padding:10px 16px;border:2px solid currentColor;border-radius:8px}
+.skip-link:focus{transform:none}
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #d58c15;outline-offset:3px}
+#maincontent:focus{outline:none}
+.appearance-controls{display:flex;align-items:center;gap:8px}
+.appearance-controls select{width:auto;min-width:112px}
+.appearance-controls label{font-weight:650;font-size:13px}
+#menutoggle{display:none}
+#sidebar{overflow-y:auto}
+html[data-theme="dark"]{color-scheme:dark}
+html[data-theme="dark"] body{background:#13242d;color:#e9f3f5}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .card,html[data-theme="dark"] .dash-ring span{background:#203640;color:#edf6f7;border-color:#45606b}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#172b35;color:#eef8fa;border-color:#64808a}
+html[data-theme="dark"] .muted,html[data-theme="dark"] small,html[data-theme="dark"] .footnote,html[data-theme="dark"] .card label,html[data-theme="dark"] .empty{color:#b9cdd3}
+html[data-theme="dark"] .top,html[data-theme="dark"] .item,html[data-theme="dark"] .file{border-color:#45606b}
+html[data-theme="dark"] button.secondary{background:#314b56;color:#e2f6f4}
+html[data-theme="dark"] .metric,html[data-theme="dark"] .dash-month{color:#edf6f7}
+html[data-theme="dark"] a,html[data-theme="dark"] .item button.link{color:#81dfcf}
+html[data-theme="dark"] .bar,html[data-theme="dark"] .dash-track{background:#405962}
+html[data-theme="dark"] .report-record td,html[data-theme="dark"] .report-record th{border-color:#45606b}
+html[data-theme="contrast"]{color-scheme:dark}
+html[data-theme="contrast"] body,html[data-theme="contrast"] aside,html[data-theme="contrast"] .panel,
+html[data-theme="contrast"] .card,html[data-theme="contrast"] .hero,html[data-theme="contrast"] .dash-ring span{
+  background:#000!important;color:#fff!important;border-color:#fff!important;box-shadow:none!important
+}
+html[data-theme="contrast"] :is(.muted,small,.footnote,.card label,.hero p,.top,.empty,.sidefoot){color:#fff!important}
+html[data-theme="contrast"] :is(button,button.secondary,.nav,.nav.active,input,select,textarea,.tag,.notice,.pill){
+  background:#000!important;color:#fff!important;border:2px solid #fff!important
+}
+html[data-theme="contrast"] :is(a,.item button.link){color:#ffeb00!important;text-decoration:underline}
+html[data-theme="contrast"] :focus-visible{outline:3px solid #ffeb00!important;outline-offset:3px}
+html[data-theme="contrast"] :is(.bar,.dash-track){border:1px solid #fff}
+html[data-theme="contrast"] .bar div,html[data-theme="contrast"] .dash-track i{background:#ffeb00!important}
+html[data-theme="contrast"] .nav.active{border-color:#ffeb00!important}
+@media(max-width:850px){
+  #menutoggle{display:inline-block}
+  #sidebar{display:none;position:static;width:100%;padding:12px;gap:5px}
+  body.menu-open #sidebar{display:flex}
+  body.menu-open #sidebar .nav{flex:1 1 135px}
+  .top{flex-wrap:wrap;gap:10px}
+  .appearance-controls{flex-wrap:wrap}
+  main{min-width:0}
+}
+@media(max-width:560px){
+  main{padding:12px}
+  .panel,.card{padding:13px}
+  .heading,.hero,.row{flex-wrap:wrap}
+  .heading,.hero{align-items:flex-start}
+  .formgrid{grid-template-columns:minmax(0,1fr)}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card b{font-size:26px}
+  .actions button{max-width:100%;white-space:normal}
+  .report-record dl,#printreport dl{grid-template-columns:1fr}
+  .report-record{overflow-x:auto}
+  fieldset{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(forced-colors:active){
+  .bar,.dash-track,.dash-ring,.tag,.card,.panel{border:1px solid CanvasText}
+  .bar div,.dash-track i,.dash-legend i{background:Highlight!important;forced-color-adjust:none}
+}
+@media print{.skip-link,.appearance-controls,#menutoggle{display:none!important}}
+
+.mobile-header{display:none;padding:10px 14px;align-items:center;gap:10px;background:#102f3b;color:white}@media(max-width:850px){.mobile-header{display:flex}}
 </style></head><body>
-<aside><div class="brand"><span>J</span>JanSathi</div><button class="nav active" data-page="dashboard">◫ &nbsp; Dashboard</button><button class="nav" data-page="records">▤ &nbsp; My grievances</button><button class="nav" data-page="reminders">◷ &nbsp; Reminder center</button><button class="nav" data-page="departments">▥ &nbsp; Departments</button><button class="nav" data-page="reports">▤ &nbsp; Reports</button><button class="nav" data-page="mapping">⌖ &nbsp; Complaint map</button><button class="nav" data-page="analytics">▥ &nbsp; Analytics</button><button class="nav" data-page="portals">↗ &nbsp; Official channels</button><div class="sidefoot">Personal workspace<br>Data stays in this browser.<br>No government login required.</div></aside>
-<main><div class="top"><span>Citizen workspace</span><div class="actions" style="margin:0"><button class="secondary" id="language" onclick="toggleLanguage()">हिंदी</button><span class="pill" id="mode">Local demo</span></div></div><section id="pwabar" class="panel" aria-label="App availability">
+<a class="skip-link" href="#maincontent">Skip to main content</a>
+<div class="mobile-header"><button id="menutoggle" class="secondary" aria-expanded="false" aria-controls="sidebar" onclick="toggleMobileMenu()">Menu</button> <strong>JanSathi</strong></div>
+<aside id="sidebar" role="navigation" aria-label="Workspace navigation"><div class="brand"><span>J</span>JanSathi</div><button class="nav active" data-page="dashboard">◫ &nbsp; Dashboard</button><button class="nav" data-page="records">▤ &nbsp; My grievances</button><button class="nav" data-page="reminders">◷ &nbsp; Reminder center</button><button class="nav" data-page="departments">▥ &nbsp; Departments</button><button class="nav" data-page="reports">▤ &nbsp; Reports</button><button class="nav" data-page="mapping">⌖ &nbsp; Complaint map</button><button class="nav" data-page="analytics">▥ &nbsp; Analytics</button><button class="nav" data-page="portals">↗ &nbsp; Official channels</button><div class="sidefoot">Personal workspace<br>Data stays in this browser.<br>No government login required.</div></aside>
+<main id="maincontent" tabindex="-1"><div class="top"><span>Citizen workspace</span>
+<div class="appearance-controls"><label for="appearance">Appearance</label>
+<select id="appearance" onchange="changeAppearance(this.value)">
+<option value="system">System</option><option value="light">Light</option>
+<option value="dark">Dark</option><option value="contrast">High contrast</option></select></div>
+<div class="actions" style="margin:0"><button class="secondary" id="language" onclick="toggleLanguage()">हिंदी</button><span class="pill" id="mode">Local demo</span></div></div><section id="pwabar" class="panel" aria-label="App availability">
 <div class="row"><small id="pwastatus" role="status">Preparing offline support.</small>
 <div class="actions" style="margin:0"><button id="pwainstall" hidden onclick="installPwa()">Install JanSathi</button>
 <button id="pwaupdate" hidden onclick="applyPwaUpdate()">Update and reload</button></div></div>
@@ -55,7 +127,7 @@ function seed(){return [['Street light not working','Municipal Electricity','GRV
 function save(){return new Promise((ok,no)=>{let t=db.transaction('workspace','readwrite');t.objectStore('workspace').put({records,reminderLog},'data');t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.hidden=false;clearTimeout(t.timer);t.timer=setTimeout(()=>t.hidden=true,3500)}
 async function commit(){try{await save();render();queueBrowserNotifications().catch(()=>{})}catch(e){toast('Storage failed. Check browser storage permissions.')}}
-function go(p,id=null){page=p;selected=id;draft='';render()}
+function go(p,id=null){page=p;selected=id;draft='';closeMobileMenu();render();focusPageHeading()}
 function btn(text,action,cls='secondary'){return '<button class="'+cls+'" onclick="'+action+'">'+text+'</button>'}
 function head(title,sub,action=''){return '<div class="heading"><div><h1>'+title+'</h1><div class="muted">'+sub+'</div></div>'+action+'</div>'}
 function list(rs){return rs.length?rs.map(r=>'<div class="item"><div class="row"><button class="link" onclick="go(\'detail\',\''+r.id+'\')">'+esc(r.title)+'</button>'+tag(r)+'</div><small>'+esc(r.ref)+' · '+esc(r.department)+' · Due '+fmt(r.deadline)+'</small></div>').join(''):'<div class="empty">No grievances yet.</div>'}
@@ -194,7 +266,7 @@ if(page==='reports')app.innerHTML=head('Advanced reporting','Prepare complaint s
 if(page==='mapping')app.innerHTML=head('Complaint map','Explore locally recorded complaint locations.')+mappingView();
 if(page==='detail'&&r)app.insertAdjacentHTML('beforeend',locationEditor(r));
 if(page==='analytics')app.innerHTML=head('Grievance analytics','Explore trends in your locally recorded grievances.')+analyticsView();
-bind();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();refreshNotificationSettings();}
+bind();if(page==='detail'&&r)bindLocationEditor(r);translateUI();labelControls();improveFormLabels();refreshNotificationSettings();}
 const hi={'Dashboard':'डैशबोर्ड','My grievances':'मेरी शिकायतें','Reminder center':'अनुस्मारक केंद्र','Official channels':'आधिकारिक पोर्टल','Citizen workspace':'नागरिक कार्यक्षेत्र','Local demo':'स्थानीय डेमो','Grievance dashboard':'शिकायत डैशबोर्ड','Your personal follow-through overview.':'अपनी शिकायतों की प्रगति देखें।','+ Add grievance':'+ शिकायत जोड़ें','Keep every follow-up on track':'हर अनुवर्ती कार्रवाई पर नज़र रखें','Record references, monitor deadlines and preserve resolution proof.':'संदर्भ संख्या, समय सीमा और समाधान का प्रमाण सहेजें।','View reminders':'अनुस्मारक देखें','Total records':'कुल रिकॉर्ड','Open records':'लंबित रिकॉर्ड','Overdue':'समय सीमा पार','Resolved':'समाधान हुआ','Recent grievances':'हाल की शिकायतें','View all':'सभी देखें','Attention needed':'ध्यान आवश्यक','Record a grievance':'शिकायत दर्ज करें','Complaint title':'शिकायत का शीर्षक','Reference number':'संदर्भ संख्या','Department':'विभाग','Submission date':'जमा करने की तारीख','Expected response date':'अपेक्षित उत्तर की तारीख','Official portal':'आधिकारिक पोर्टल','Category':'श्रेणी','Description':'विवरण','Save record':'रिकॉर्ड सहेजें','Cancel':'रद्द करें','Record overview':'रिकॉर्ड का विवरण','Draft follow-up':'अनुवर्ती संदेश बनाएँ','Export history':'इतिहास डाउनलोड करें','Update deadline':'समय सीमा बदलें','Next follow-up date':'अगली अनुवर्ती तारीख','Save date':'तारीख सहेजें','Timeline':'समयरेखा','Evidence vault':'प्रमाण संग्रह','Attach':'संलग्न करें','Evidence-based closure':'प्रमाण के साथ बंद करें','Close grievance':'शिकायत बंद करें','Resolution date':'समाधान की तारीख','Run reminder check':'अनुस्मारक जाँचें','Upcoming and overdue':'आगामी और समय सीमा पार','Reminder activity':'अनुस्मारक गतिविधि','Due soon':'जल्द देय','On track':'समय पर','Record activity':'गतिविधि दर्ज करें','Save activity':'गतिविधि सहेजें','Record completeness':'रिकॉर्ड की पूर्णता','Closed':'बंद'};
 Object.assign(hi,{'Clear filters':'फ़िल्टर हटाएँ','Draft language':'मसौदे की भाषा','Editable follow-up draft':'संपादन योग्य अनुवर्ती मसौदा','Copy draft':'मसौदा कॉपी करें','Export workspace':'कार्यस्थान डाउनलोड करें','Sort grievances':'शिकायतें क्रमबद्ध करें','Newest first':'नवीनतम पहले','Earliest deadline':'सबसे निकट समय सीमा','Title A–Z':'शीर्षक A–Z','Edit record details':'रिकॉर्ड का विवरण बदलें','Save details':'विवरण सहेजें','Print record':'रिकॉर्ड प्रिंट करें','Activity date':'गतिविधि की तारीख','Search title, reference or department':'शीर्षक, संदर्भ या विभाग खोजें','Deadline status':'समय सीमा की स्थिति','All statuses':'सभी स्थितियाँ','Export history':'इतिहास डाउनलोड करें'});
 Object.assign(hi,{'Analytics':'विश्लेषण','Reporting period':'रिपोर्ट अवधि','Status breakdown':'स्थिति का विवरण','Categories':'श्रेणियाँ','Monthly submissions':'मासिक शिकायतें','Download report':'रिपोर्ट डाउनलोड करें'});
@@ -203,8 +275,9 @@ Object.assign(hi,{'Complaint map':'शिकायत मानचित्र',
 Object.assign(hi,{'Reports':'रिपोर्ट','Report settings':'रिपोर्ट सेटिंग','Report preview':'रिपोर्ट पूर्वावलोकन','Print / Save as PDF':'प्रिंट / PDF सहेजें','Complaint CSV':'शिकायत CSV','Evidence index CSV':'प्रमाण सूची CSV'});
 Object.assign(hi,{'Total complaints':'कुल शिकायतें','Pending complaints':'लंबित शिकायतें','Resolved complaints':'समाधान हुई शिकायतें','Overdue complaints':'समय सीमा पार शिकायतें','Resolution percentage':'समाधान प्रतिशत','Complaint status':'शिकायत की स्थिति','Dashboard period':'डैशबोर्ड अवधि'});
 Object.assign(hi,{'Departments':'विभाग','Department statistics':'विभाग के आँकड़े','Department comparison':'विभागों की तुलना','Department classification':'विभाग वर्गीकरण','Statistics group':'आँकड़ा समूह'});
+Object.assign(hi,{'Appearance':'रूप रंग','System':'सिस्टम','Light':'हल्का','Dark':'गहरा','High contrast':'उच्च कंट्रास्ट','Skip to main content':'मुख्य सामग्री पर जाएँ','Menu':'मेनू'});
 function toggleLanguage(){language=language==='en'?'hi':'en';render()}
-function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',departments:'Departments',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
+function translateUI(){document.getElementById('language').textContent=language==='en'?'हिंदी':'English';document.documentElement.lang=language;document.querySelectorAll('.nav').forEach(b=>{let names={dashboard:'Dashboard',records:'My grievances',reminders:'Reminder center',departments:'Departments',reports:'Reports',mapping:'Complaint map',analytics:'Analytics',portals:'Official channels'};b.textContent=language==='hi'?hi[names[b.dataset.page]]:names[b.dataset.page]});translateAppearanceLabels();if(language!=='hi')return;let w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(n=>{let t=n.textContent.trim();if(hi[t])n.textContent=n.textContent.replace(t,hi[t])})}
 function labelControls(){let n=0;document.querySelectorAll('label.field').forEach(l=>{if(l.htmlFor)return;let el=l.nextElementSibling;if(el&&['INPUT','SELECT','TEXTAREA'].includes(el.tagName)){if(!el.id)el.id='field-'+(++n);l.htmlFor=el.id}});document.querySelectorAll('.nav').forEach(b=>{if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
 function bind(){let f=document.getElementById('addform');if(f)f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(v.submitted>dateAt())return toast('Submission cannot be in the future.');if(v.deadline<v.submitted)return toast('Response date must follow submission.');if(records.some(r=>r.ref.trim().toLowerCase()===v.ref.trim().toLowerCase()&&r.department.trim().toLowerCase()===v.department.trim().toLowerCase()))return toast('This reference already exists for this department.');let location;
 try { location = parseLocation(v); } catch (error) { return toast(error.message); }
@@ -917,6 +990,89 @@ async function loadDepartmentExamples() {
   toast(added + ' fictional department records added.');
 }
 
+const APPEARANCE_MODES = ['system', 'light', 'dark', 'contrast'];
+function resolveAppearance(mode, prefersDark = false) {
+  const valid = APPEARANCE_MODES.includes(mode) ? mode : 'system';
+  return valid === 'system' ? (prefersDark ? 'dark' : 'light') : valid;
+}
+let appearanceMode = 'system';
+function applyAppearance(mode) {
+  appearanceMode = APPEARANCE_MODES.includes(mode) ? mode : 'system';
+  const dark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = resolveAppearance(appearanceMode, dark);
+  const select = document.getElementById('appearance');
+  if (select) select.value = appearanceMode;
+}
+function changeAppearance(mode) {
+  applyAppearance(mode);
+  try { localStorage.setItem('jansathi-appearance', appearanceMode); } catch (error) {}
+}
+function initializeAppearance() {
+  let saved = 'system';
+  try { saved = localStorage.getItem('jansathi-appearance') || 'system'; } catch (error) {}
+  applyAppearance(saved);
+  if (typeof matchMedia === 'function') {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (appearanceMode === 'system') applyAppearance('system');
+    });
+    matchMedia('(max-width: 850px)').addEventListener('change', () => closeMobileMenu());
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('menu-open')) {
+      closeMobileMenu();
+      document.getElementById('menutoggle').focus();
+    }
+  });
+}
+function closeMobileMenu() {
+  document.body.classList.remove('menu-open');
+  const button = document.getElementById('menutoggle');
+  if (button) button.setAttribute('aria-expanded', 'false');
+}
+function toggleMobileMenu() {
+  const open = document.body.classList.toggle('menu-open');
+  const button = document.getElementById('menutoggle');
+  button.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const first = document.querySelector('#sidebar .nav');
+    if (first) first.focus();
+  }
+}
+function focusPageHeading() {
+  const heading = document.querySelector('#app h1');
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+  }
+}
+function improveFormLabels() {
+  let counter = 0;
+  document.querySelectorAll('#app input, #app select, #app textarea').forEach(control => {
+    if (control.type === 'hidden' || control.labels && control.labels.length ||
+        control.hasAttribute('aria-label') || control.hasAttribute('aria-labelledby')) return;
+    const previous = control.previousElementSibling;
+    if (previous && previous.tagName === 'LABEL') {
+      if (!control.id) {
+        let id;
+        do { id = 'accessible-field-' + (++counter); } while (document.getElementById(id));
+        control.id = id;
+      }
+      previous.htmlFor = control.id;
+    } else if (control.name) {
+      control.setAttribute('aria-label', control.name.replace(/([A-Z])/g, ' $1'));
+    }
+  });
+}
+function translateAppearanceLabels() {
+  const labels = language === 'hi'
+    ? ['मुख्य सामग्री पर जाएँ', 'मेनू', 'रूप रंग', 'सिस्टम', 'हल्का', 'गहरा', 'उच्च कंट्रास्ट']
+    : ['Skip to main content', 'Menu', 'Appearance', 'System', 'Light', 'Dark', 'High contrast'];
+  const targets = [document.querySelector('.skip-link'), document.getElementById('menutoggle'),
+    document.querySelector('label[for="appearance"]'), ...document.querySelectorAll('#appearance option')];
+  targets.forEach((target, index) => { if (target) target.textContent = labels[index]; });
+}
+
 let analyticsRange = { from: '', to: '' };
 
 function calendarDistance(start, end) {
@@ -1562,6 +1718,7 @@ function downloadFile(i){let f=records.find(r=>r.id===selected).files[i],u=URL.c
 async function checkReminders(manual=false){queueBrowserNotifications().catch(()=>{});let added=0;alerts().forEach(r=>{let follow=r.next&&days(r.next)<=3;let key=r.id+'-'+dateAt()+'-'+state(r)+'-'+(follow?r.next:'');if(!reminderLog.some(l=>l.key===key)){reminderLog.unshift({key,date:dateAt(),text:r.title+' — '+(follow?'Follow-up scheduled for '+fmt(r.next):label(r))});added++}});if(added){try{await save()}catch(e){toast('Reminder storage failed');return}}if(manual){render();toast(added+' new reminder(s) recorded')}}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>go(b.dataset.page));
 let req=indexedDB.open('JanSathiWorkspace',1);req.onupgradeneeded=()=>req.result.createObjectStore('workspace');req.onerror=()=>{app.innerHTML='<p>Browser storage unavailable. Open this file in a browser with IndexedDB enabled.</p>'};req.onsuccess=()=>{db=req.result;let q=db.transaction('workspace').objectStore('workspace').get('data');q.onsuccess=async()=>{if(q.result){records=q.result.records;reminderLog=q.result.reminderLog||[]}else{records=seed();await save()}await checkReminders();render();
+  initializeAppearance();
   initializeBrowserNotifications().catch(()=>{});
   initializePwa().catch(()=>{});
   const requested = new URLSearchParams(location.search).get('grievance');

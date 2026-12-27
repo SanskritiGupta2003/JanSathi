@@ -25,7 +25,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(script, context);
 const app = vm.runInContext(
-  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
+  '({dateAt, days, state, calendarDistance, analyticsSummary, analyticsReport, analyticsCSV, resolveAppearance, departmentGroup, departmentStats, departmentMembers, dashboardData, dashboardSubset, reportEvidence, reportCSV, reportCSVCell, reportDocument, parseLocation, hasCoordinates, distanceMeters, nearbyMatches, areaStatistics, mapPoints, notificationCandidates, notificationDistance, encodeBackup, decodeBackup, mergeBackup, backupDate, recordChecklist, plannerEntries, matchingTimeline, timelineEntries, matchingEvidence})',
   context
 );
 
@@ -420,4 +420,12 @@ test('department statistics include zero groups and calculate resolution rates',
   assert.equal(stats.find(row => row.name === 'Education').total, 0);
   assert.equal(app.departmentMembers(records, 'Water', { to: '2026-01-01' }).length, 1);
   assert.throws(() => app.departmentStats(records, { from: '2026-02-01', to: '2026-01-01' }));
+});
+
+test('appearance respects explicit choices and system preference', () => {
+  assert.equal(app.resolveAppearance('system', true), 'dark');
+  assert.equal(app.resolveAppearance('system', false), 'light');
+  assert.equal(app.resolveAppearance('contrast', false), 'contrast');
+  assert.equal(app.resolveAppearance('light', true), 'light');
+  assert.equal(app.resolveAppearance('invalid', true), 'dark');
 });
